@@ -1,58 +1,107 @@
 # OMDU Revival
 
-**Orcs Must Die! Unchained'i resmi sunucular kapandıktan sonra (Nisan 2019) orijinal haliyle yeniden oynanabilir yapan bir fan projesi.**
-Oyunun kendi istemcisi, kendi menüsü ve son yamadaki ilerleme sistemi, sıfırdan yazılmış bir sunucu emülatörüyle çalışır.
+**A server emulator and toolchain that make *Orcs Must Die! Unchained* playable again, with the original client, the original menu and the final live patch's progression.**
 
-*A fan project that makes Orcs Must Die! Unchained playable again after the official servers shut down in April 2019:
-the original client and menu, with live-patch progression, running against a server emulator written from scratch.*
+![status](https://img.shields.io/badge/status-active%20development-orange)
+![license](https://img.shields.io/badge/license-MIT-blue)
+![.NET](https://img.shields.io/badge/.NET-8-512BD4)
+![platform](https://img.shields.io/badge/platform-Windows-0078D6)
 
-> Bu repo oyunun hiçbir dosyasını içermez. Oyunu Steam'den (ücretsiz, app 427270) kendin kurman gerekir.
-> Robot Entertainment ile bir bağlantısı yoktur; resmi değildir.
->
-> *This repository contains none of the game's files. Install the game yourself from Steam (free, app 427270).
-> Not affiliated with or endorsed by Robot Entertainment.*
+Robot Entertainment shut down the official *Orcs Must Die! Unchained* servers in April 2019. The client is still free on
+Steam (app 427270), but it cannot get past the login screen without its backend. OMDU Revival reimplements that backend
+from scratch so the unmodified game, with its own menu, accounts, progression and match flow, runs again on a player's
+own PC or for a group of friends.
 
-## Neler var / What's inside
+> **No game content is included.** This repository contains only original code and configuration. You need your own
+> Steam installation of the game. OMDU Revival is a non-commercial fan project. It is not affiliated with or endorsed by
+> Robot Entertainment.
 
-| Klasör | Ne yapar |
+---
+
+## Project status
+
+**Actively in development.** The core loop works end to end on real hardware, and work continues on accuracy and the
+modes that have not yet been verified in-game.
+
+| Area | State |
 |---|---|
-| [`omdu-server/`](omdu-server) | C# .NET 8 sunucu emülatörü. Menünün TCP protokolü (RSA + AES), giriş, hesap ve ilerleme, kart ve tuzak destesi, mağaza, görevler, başarımlar, günlük giriş, parti ve lobi, Survival / Endless / Chaos Trials / Sabotage maçları, maç sonu ödülleri. |
-| [`omdu-hook/`](omdu-hook) | C++ `X3DAudio1_7.dll` proxy hook'u (MinHook). Lobi sahibinin oyununu listen server yapar, oyuncu desteklerini uygular, wave/par süresi/yıldız/keystone ayarlarını yapar ve maç sonucunu sunucuya bildirir. |
-| [`omdu-installer/`](omdu-installer) | Windows kurulum programı (`OMDU-Kurulum.exe`): oyunu bulur, yedek alır, hook'u ve sunucuyu kurar, güvenlik duvarı kurallarını ekler, onarır ve kaldırır. |
-| [`omdu-tests/`](omdu-tests) | Menünün gerçek istemci koduyla çalışan simüle istemci: girişten maç sonuna kadar ~700 paketlik uçtan uca test. |
-| [`graphics/`](graphics) | ReShade ayar dosyaları ve HD doku araçları (UE3 paketlerinden doku çıkarma/geri yazma). |
-| [`tools/game-code/`](tools/game-code) | Oyunun kodundan türeyen kaynakları senin kurulumundan üreten script. |
+| Login, encrypted session, account creation, prologue | Working, verified in-game |
+| Main menu, heroes, trap and card decks, store, quests, achievements, daily login | Working (automated tests) |
+| Survival matches: map order, wave count, par time, solo/party damage scaling, star rating | Working, verified in-game |
+| Post-game screen: rewards, XP, rift points, chests | Working, verified in-game |
+| Endless, Chaos Trials (keystone modifiers), weekly challenges | Implemented, in-game verification in progress |
+| Online co-op with friends (LAN / VPN) | Implemented, in-game verification in progress |
+| Sabotage (two linked game worlds) | Implemented, in-game verification in progress |
 
-## Derleme / Building
+## Architecture
 
-Gerekenler: .NET 8 SDK, git, bash (Windows'ta Git Bash), hook için MinGW-w64 (`x86_64-w64-mingw32-g++`).
+```
+ SpitfireDashboard.exe  ──TCP 2302 (RSA + AES)──►  omdu-server  ◄──HTTP 8081──  omdu-hook (inside SpitfireGame.exe)
+   (original Unity menu)  ──HTTP 8080 (router, CDN)─►  (.NET 8)                    (host runs as a UE3 listen server)
+                                                                                    ◄──UDP 7777──  friends' game clients
+```
 
-1. **Oyun kodundan türeyen kaynakları üret.** Sunucu ve testler, menünün ağ mesaj sınıflarını kullanır. Bunlar oyunun
-   kodu olduğu için repoda yok; kendi kurulumundan ILSpy ile çıkarılır:
+| Component | Language | Description |
+|---|---|---|
+| [`omdu-server/`](omdu-server) | C# / .NET 8 | Server emulator. Implements the menu's binary protocol (length-prefixed packets, RSA key exchange, AES), accounts and persistence with atomic writes and backups, progression, inventory, decks, store, quests, achievements, parties, lobbies, matchmaking and post-game rewards. |
+| [`omdu-hook/`](omdu-hook) | C++ (MinHook) | Proxy `X3DAudio1_7.dll` loaded by the Unreal Engine 3 game. Turns the lobby owner's game into a listen server, applies each player's loadout, restores server-driven behaviour that the shipped binary only enables on dedicated servers (wave limits, par time, keystone modes), and reports match results. Functions are located by signature. |
+| [`omdu-installer/`](omdu-installer) | C# / WinForms | Windows installer: locates the Steam install, backs up and patches the client, installs the server, configures firewall rules, and supports repair and clean uninstall. |
+| [`omdu-tests/`](omdu-tests) | C# | End-to-end test harness that drives the server with the game's own client networking code: login through match results, about 700 packets per run. |
+| [`graphics/`](graphics) | INI / Python | ReShade presets and HD texture tools (export, upscale, re-inject UE3 package textures, with backups). |
+| [`tools/game-code/`](tools/game-code) | Bash | Regenerates the game-derived protocol sources from the user's own installation (see below). |
 
+## Building from source
+
+**Requirements:** .NET 8 SDK, Git, Bash (Git Bash on Windows), and the MinGW-w64 cross compiler (`x86_64-w64-mingw32-g++`) for the hook.
+
+1. **Generate the protocol sources from your own copy of the game.** The server uses the client's network message
+   classes. They are the game's code, so they are not distributed here. The script decompiles them from your local
+   `Assembly-CSharp.dll` with ILSpy and applies a small patch:
    ```bash
    tools/game-code/extract.sh "/c/Program Files (x86)/Steam/steamapps/common/OrcsMustDieUnchained"
    ```
+2. **Server:** `cd omdu-server && dotnet build -c Release`
+3. **Hook:** `cd omdu-hook && ./build.sh` (output: `build/X3DAudio1_7.dll`)
+4. **Tests:** `OMDU_CLIENT_DATA="<game>/Dashboard/Bin/SpitfireDashboard_Data" ./omdu-tests/run-tests.sh`
+5. **Installer package:** `./omdu-installer/build.sh` (output: `release/OMDU-Kurulum.zip`)
 
-2. **Sunucu:** `cd omdu-server && dotnet build -c Release`
-3. **Hook:** `cd omdu-hook && ./build.sh` (çıktı `build/X3DAudio1_7.dll`)
-4. **Testler:** `OMDU_CLIENT_DATA="<oyun>/Dashboard/Bin/SpitfireDashboard_Data" omdu-tests/run-tests.sh`
-5. **Kurulum paketi:** `omdu-installer/build.sh` (çıktı `release/OMDU-Kurulum.zip`)
+## Installing and playing
 
-## Kurulum ve oynama / Install and play
+Run the installer, start the game from Steam, and log in as usual. Step-by-step instructions, including playing with
+friends over a VPN, are in [`omdu-installer/docs/Kurulum.txt`](omdu-installer/docs/Kurulum.txt). This guide is
+currently in Turkish; an English version is on the roadmap.
 
-Kurulum ve arkadaşla oynama (Radmin VPN ile) adımları: [`omdu-installer/docs/Kurulum.txt`](omdu-installer/docs/Kurulum.txt).
+## Design principles
 
-## Durum / Status
+- **Faithful to the final live patch.** Gameplay, balance and content are reproduced, not redesigned. Values are taken
+  from the client's data and code wherever they exist. Remaining estimates are marked `GUESS` in the source and listed
+  in [`omdu-server/docs/feature-coverage.md`](omdu-server/docs/feature-coverage.md).
+- **Unmodified game content.** Only a proxy DLL and configuration are added, and everything the installer changes can
+  be restored.
+- **Safe saves.** Account data uses atomic writes, rolling backups and corruption recovery.
 
-Gerçek oyunda doğrulananlar: giriş, prologue, menü, Survival maçları (wave sayısı, par süresi, solo hasar bonusu,
-yıldızlar, ödüller). Henüz oyunda denenmeyenler: Sabotage, arkadaşla co-op, Chaos Trials. Ayrıntılı liste:
-[`omdu-server/docs/feature-coverage.md`](omdu-server/docs/feature-coverage.md).
+## Roadmap
 
-## Lisans / License
+- In-game verification of Sabotage, Chaos Trials and online co-op
+- Replace the remaining estimated values with data from live-era sources
+- English installation guide
+- Dedicated-server mode for always-on community hosting
 
-Bu repodaki kod MIT lisanslıdır ([`LICENSE`](LICENSE)). `omdu-hook/third_party/minhook` kendi lisansıyla gelir.
-Orcs Must Die! Unchained ve tüm oyun içeriği Robot Entertainment'a aittir.
+## Documentation
 
-*Code in this repository is MIT licensed. MinHook keeps its own license. Orcs Must Die! Unchained and all game content
-belong to Robot Entertainment.*
+- [`omdu-server/docs/game-re.md`](omdu-server/docs/game-re.md): reverse-engineering notes on the game binary and scripts
+- [`omdu-server/docs/match-design.md`](omdu-server/docs/match-design.md): match hosting and result flow
+- [`omdu-server/docs/feature-coverage.md`](omdu-server/docs/feature-coverage.md): feature coverage and known gaps
+- [`omdu-hook/README.md`](omdu-hook/README.md): hook internals and command-line switches
+
+## Acknowledgements
+
+- Built with the help of [Claude Code](https://claude.com/claude-code) (Anthropic), used for reverse engineering, implementation and testing.
+- [MinHook](https://github.com/TsudaKageyu/minhook) by Tsuda Kageyu (BSD 2-Clause), bundled in `omdu-hook/third_party`.
+- [ILSpy](https://github.com/icsharpcode/ILSpy), used to regenerate protocol sources locally.
+- The *Orcs Must Die! Unchained* community, for keeping the game's memory alive.
+
+## License
+
+Code in this repository is released under the [MIT License](LICENSE). Third-party components keep their own licenses.
+*Orcs Must Die! Unchained* and all related names, assets and content are the property of Robot Entertainment.
