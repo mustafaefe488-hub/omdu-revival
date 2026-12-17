@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable><NoWarn>CS0618;CS8632;CS0162;CS0219;CS0168</NoWarn><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Published exe (dotnet publish -r win-x64, the installer build) is precompiled: no JIT pause on the first login
+         after a server start (the protocol serializers alone are ~35k lines). Plain dotnet build is unaffected. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="protobuf-net" Version="3.2.30" />
+  </ItemGroup>
+
+  <!-- Runtime data: match-templates.json is copied next to the exe (dev builds; an edited copy there wins) and also
+       compiled in, so the single-file OmduServer.exe works on its own. The game's own XML (DataMap.xml) is never
+       shipped: it is read from the player's install (GameRoot in match-config.json). -->
+  <ItemGroup>
+    <None Update="match-templates.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <EmbeddedResource Include="match-templates.json" LogicalName="match-templates.json" />
+    <None Remove="docs/**" />
+    <!-- data/loc/Dashboard_<lang>.txt: the client's own localization, only if someone extracted it (tools/loc); dev use. -->
+    <None Update="data/loc/*.txt" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- data/client-assets: names of the client's sprites/textures/text keys the map display data uses (tests only). -->
+    <None Update="data/client-assets/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <!-- CDN content (BaseCDNContentURL = http://host:port/cdn/): compiled in as "cdn/<path>" so the installer ships
+       nothing extra. A "cdn" folder next to the exe (same relative paths) overrides or adds files. -->
+  <ItemGroup>
+    <EmbeddedResource Include="cdn/**" Exclude="cdn/**/*.md" LogicalName="cdn/%(RecursiveDir)%(Filename)%(Extension)" />
+    <None Remove="cdn/**" />
+  </ItemGroup>
+
+</Project>

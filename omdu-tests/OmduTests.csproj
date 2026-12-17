@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>CS0618;CS8632;CS0162;CS0219;CS0168;CS0414;CS0649;CS0169;CS0067;SYSLIB0021;SYSLIB0022;SYSLIB0023;SYSLIB0045;CS0108;CS0114;CS0472;CS0659;CS0661;CS0660;CS1717;CS0252;CS0253</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The client's own NetworkProtocols (identical to the server's Protocol folder). -->
+    <Compile Include="../omdu-server/Protocol/*.cs" LinkBase="Protocol" />
+    <!-- Copied verbatim from the decompiled client (see ClientSrc/README in run-tests.sh). -->
+    <Compile Include="ClientSrc/**/*.cs" />
+    <Compile Include="Stubs/**/*.cs" />
+    <Compile Include="Harness/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="protobuf-net" Version="3.2.30" />
+  </ItemGroup>
+</Project>

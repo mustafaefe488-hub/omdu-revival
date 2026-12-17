@@ -1,0 +1,22 @@
+# build output
+bin/
+obj/
+build/
+payload/
+release/
+.tools/
+*.log
+__pycache__/
+
+# Generated from your own game install by tools/game-code/extract.sh (the game's code: never commit it)
+omdu-server/Protocol/
+omdu-tests/ClientSrc/
+
+# Game files and local data (never commit)
+*.dll
+!omdu-hook/third_party/**/*.dll
+*.upk
+*.umap
+Dashboard_*.txt
+accounts/
+server_key*

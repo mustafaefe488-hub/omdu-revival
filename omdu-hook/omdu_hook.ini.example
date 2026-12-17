@@ -1,0 +1,34 @@
+; Optional. Copy to Binaries\Win64\omdu_hook.ini next to SpitfireGame.exe. Every key is optional;
+; the values shown are the defaults.
+[Hook]
+; Host: turn "127.0.0.1:<port>?PlayerGUID=N" into "<-omdumap>?listen?PlayerReadyCount=<n>?PlayerGUID=N".
+RewriteUrl=1
+; Host/dedicated: write the loadouts from GET <server>/config into SpitfireGame\Config\Default*.ini.
+WriteIni=1
+; Host/dedicated: only let in PlayerGUIDs that belong to the match (when the server answered).
+ValidateGuids=1
+AllowUnknownGuids=0
+; Host/dedicated: in-memory "NetMode == NM_Standalone" -> host NetMode in these functions.
+ScriptPatches=1
+;NetModePatchFunctions=RPlayerReplicationInfo.PurchaseWeaverUpgrade, RGameState.PreMatch.BeginState, RGameReplicationInfo.SetStarRatingInfo, RGameReplicationInfo.SetStartingRiftPoints, RGameReplicationInfo.UpdateScoreValues
+; Listen host only: the same patch for the "if (Standalone) RunReplicatedEvent(..)" setters, so the host's own HUD/FX get
+; the events a client gets by replication (go-break state, spaz threshold, shield bar, stealth, rift next-wave preview...).
+;NetModePatchListenFunctions=RGameReplicationInfo.SetOnGoBreak, RGameReplicationInfo.TeamContributionScoreEvent, RGameReplicationInfo.TriggerSuddenDeath, RGameReplicationInfo.LaunchAssembledWave, RPlayerReplicationInfo.SetInitialSpazThreshold, RPawn.SetShieldPercentage, RPawn.SetStealthType, RRift.UpdateWaveMaskIndices, RRift.SetLockOnSlot, RObjectiveTurnIn.SetTurnInHolder, RObjectiveTurnIn.DetermineAndSetTurnInLocation, RResourcePickup.PostBeginPlay, RLightningCloud.DoLightning, RTrapEnvironment.EnviroSpawnActor, RTrapShootableFirePot.PostBeginPlay
+; Host (listen server): the GRI natives SetGameEndingWave/SetKeystoneMode also fire their local ReplicatedEvent, as in
+; a standalone game, so the host's own HUD shows the real final wave (else it keeps the default "30").
+NativePatches=1
+; Host/dedicated: after RGameState.PreMatch, log the wave setup; use the server's final wave if the game left the default.
+WaveCheck=1
+; Host/dedicated: log hero/minion player-count and level scaling after PreMatch and when InGame starts ("scaling:" lines).
+ScalingCheck=1
+; Host/dedicated: after PreMatch, SetStarRatingInfo(false, <map par time>, <Endless thresholds>) from GET <server>/config,
+; as Robot's ServerManager did (offline the game uses a 300 s par time and Endless thresholds of 0).
+ServerStarRating=1
+; Host/dedicated: POST <server>/result at game over.
+ReportResults=1
+; Team number that counts as "won" (-1: the host's team from the server, normally 1).
+HumanTeam=-1
+; Overrides -omduresults=<url> (base URL, e.g. http://192.168.1.10:8081/match).
+;ServerUrl=
+; Log every script function name the first time it runs (host only; large log).
+Trace=0

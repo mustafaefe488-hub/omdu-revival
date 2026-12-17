@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- WinForms app built on Linux: the Ubuntu SDK has no WindowsDesktop SDK targets, so the framework is referenced
+       directly (UseWindowsForms would need them). Runtime behaviour is identical. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>OMDU</AssemblyName>
+    <RootNamespace>OmduSetup</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en;tr</SatelliteResourceLanguages>
+    <Product>OMDU Server Setup</Product>
+    <Company>OMDU preservation (unofficial)</Company>
+    <Description>OMDU Sunucu Kurulumu / OMDU Server Setup</Description>
+    <Version>1.0.0</Version>
+    <!-- Folder with OmduServer.exe and hook\*.dll, embedded as payload/...; set by build.sh. -->
+    <PayloadDir Condition="'$(PayloadDir)' == ''">$(MSBuildThisFileDirectory)../../payload</PayloadDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <ProjectReference Include="../OmduSetup.Core/OmduSetup.Core.csproj" />
+    <Using Include="System.Windows.Forms" />
+    <EmbeddedResource Include="$(PayloadDir)/**/*" LogicalName="payload/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

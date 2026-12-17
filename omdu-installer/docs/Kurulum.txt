@@ -1,0 +1,145 @@
+OMDU - Orcs Must Die! Unchained için yerel sunucu
+==================================================
+
+KURULUM
+1. OMDU-Kurulum.zip dosyasına sağ tıklayın > "Tümünü ayıkla". Çıkan klasördeki
+   OMDU-Kurulum.exe dosyasına çift tıklayın.
+   Windows "Bilgisayarınız korundu" derse: "Ek bilgi" > "Yine de çalıştır".
+   (Program imzasız olduğu için bu uyarı normaldir.)
+
+2. Açılan pencerede oyun klasörünü kontrol edin
+   (ör. D:\SteamLibrary\steamapps\common\OrcsMustDieUnchained)
+   ve "Kur / Install" düğmesine basın. "Kurulum tamam" mesajını bekleyin.
+
+3. Steam açık olsun. Masaüstündeki "OMDU" simgesine çift tıklayın.
+   Sunucu arka planda başlar, oyun Steam üzerinden açılır.
+   (Kurulumda "Steam'deki Oyna düğmesi de çalışsın" kutusu işaretliyse
+   Steam'deki "Oyna" düğmesi de çalışır.)
+
+4. Kaldırmak için: Başlat menüsü > OMDU > "OMDU Kurulum - Kaldır" >
+   "Kaldır ve orijinalleri geri yükle". Değiştirilen oyun dosyaları
+   birebir eski haline döner.
+
+SORUN OLURSA
+- Oyun dosyalarını her zaman Steam ile de onarabilirsiniz: Kütüphane > oyuna sağ tık >
+  Özellikler > Yüklü Dosyalar > "Oyun dosyalarının bütünlüğünü doğrula".
+  Sonra "OMDU" simgesine tıklayınca yama kendiliğinden tekrar yapılır.
+- "Port 8080 kullanılıyor" hatası: 8080 portunu kullanan başka programı kapatın.
+- Güvenlik duvarı sorusu: tek başınıza oynarken sunucu sadece bu bilgisayarda
+  (127.0.0.1) çalışır, izin gerekmez. Arkadaşla oynarken aşağıya bakın
+  ("ARKADAŞLA OYNAMAK").
+- Antivirüs dosya silerse: OMDU-Kurulum.exe ve %LOCALAPPDATA%\OMDU-Server klasörünü
+  istisnalara ekleyin.
+- Sunucu günlüğü: %LOCALAPPDATA%\OMDU-Server\server.log
+  (oyun açıkken görev çubuğundaki OMDU simgesine çift tıklayarak da açılır)
+- İlerlemeniz: %LOCALAPPDATA%\OMDU-Server\accounts (her kayıtta bir önceki hali .bak
+  olarak durur). Sunucu her açılışta ve günde bir kez yedek alır:
+  %LOCALAPPDATA%\OMDU-Server\account-backups (son 7 gün). "Onar / Güncelle" bu
+  dosyalara dokunmaz; "Kaldır" sorduğunda "Evet" derseniz saklanır.
+
+ARKADAŞLA OYNAMAK (2 kişi, internet üzerinden)
+=============================================
+Nasıl çalışır: Sunucuyu ve maçı BİR kişi çalıştırır, buna "EV SAHİBİ" diyoruz.
+Diğer kişi ("ARKADAŞ") ev sahibinin bilgisayarına bağlanır. İkinizin de oyunu
+Steam'de kurulu olmalı ve ikiniz de AYNI OMDU-Kurulum.zip dosyasını kullanmalısınız.
+
+En kolay ve önerilen yol: Radmin VPN (ücretsiz, üyelik istemez, modem ayarı gerekmez).
+İkiniz aynı Radmin ağına girince bilgisayarlarınız aynı evdeymiş gibi birbirini görür.
+
+--- A) İKİNİZ DE: Radmin VPN kurun (bir kerelik) ---
+1. https://www.radmin-vpn.com adresinden Radmin VPN'i indirip kurun ve açın.
+2. EV SAHİBİ: "Ağ" (Network) > "Yeni ağ oluştur" (Create network).
+   Bir ağ adı ve şifre yazın (ör. ad: omdu-ahmet, şifre: 1234abcd), "Oluştur" deyin.
+   Ağ adını ve şifreyi arkadaşınıza mesajla gönderin.
+3. ARKADAŞ: "Ağ" (Network) > "Mevcut ağa katıl" (Join network),
+   ev sahibinin ağ adını ve şifresini yazın, "Katıl" deyin.
+4. Radmin VPN listesinde birbirinizin adını yeşil noktayla görüyorsanız tamamdır.
+   Ev sahibinin IP'si Radmin VPN penceresinin üstünde yazar (26 ile başlar, ör. 26.12.34.56).
+
+--- B) EV SAHİBİ: kurulum (bir kerelik) ---
+1. OMDU-Kurulum.exe'yi açın.
+2. "Arkadaşlarım bu bilgisayardaki sunucuya bağlanabilsin" kutusunu İŞARETLEYİN.
+3. "Kur" (zaten kuruluysa "Onar / Güncelle") düğmesine basın.
+4. Windows "Bu uygulamanın cihazınızda değişiklik yapmasına izin vermek istiyor musunuz?"
+   diye sorarsa "Evet" deyin (güvenlik duvarında gerekli kapılar açılır:
+   TCP 2302, 8080, 8081 ve UDP 7777).
+5. Pencerenin altında IP adresleriniz listelenir. Yanında [VPN] yazan adresi
+   (26.x.x.x) arkadaşınıza gönderin.
+
+--- C) ARKADAŞ: kurulum (bir kerelik) ---
+1. Ev sahibinin bilgisayarında OMDU AÇIK olsun (masaüstündeki "OMDU" simgesiyle).
+2. Siz OMDU-Kurulum.exe'yi açın ve "Arkadaşa bağlan / Join a friend" düğmesine basın.
+3. Ev sahibinin [VPN] IP'sini yazın (ör. 26.12.34.56) ve "Bağlan" deyin.
+4. "Hazır!" mesajını bekleyin. Mesajda "DİKKAT" yazıyorsa okuyun:
+   - "SpitfireGame.exe farklı": ikiniz de Steam'de oyuna sağ tık > Özellikler >
+     Yüklü Dosyalar > "Oyun dosyalarının bütünlüğünü doğrula" yapın, sonra bu adımı tekrarlayın.
+   - "eklenti (hook) farklı": ikiniz de aynı OMDU-Kurulum.zip ile tekrar kurun.
+5. Bu bilgisayarda sunucu çalışmaz; sizin menünüz ev sahibinin sunucusunu kullanır.
+   (Kendi tek kişilik sunucunuza dönmek isterseniz: OMDU-Kurulum.exe > "Kur".)
+
+--- D) HER OYUNDA: birlikte oynamak ---
+1. Önce EV SAHİBİ "OMDU" simgesiyle oyunu açar ve giriş yapar.
+2. Sonra ARKADAŞ "OMDU" simgesiyle oyunu açar. İlk girişte bir oyuncu adı ister;
+   ev sahibininkinden farklı bir ad seçin.
+3. Arkadaş ekleme (sadece ilk sefer): Arkadaş, sağdaki arkadaşlar panelinde
+   "Add Friend" (Arkadaş ekle) ile ev sahibinin oyuncu adını yazar.
+   Ev sahibine gelen isteği ev sahibi kabul eder.
+4. Ev sahibi arkadaş listesinde arkadaşının adına tıklar > "Invite to Party"
+   (Gruba davet et). Arkadaş daveti kabul eder.
+5. Ev sahibi (grup lideri) Survival (veya Endless) > bir harita seçer > Play.
+   İkiniz de kahraman seçip "Ready" (Hazır) dersiniz. Ev sahibi "Launch" (Başlat) der.
+6. Önce EV SAHİBİNİN oyunu açılır ve haritayı yükler. ARKADAŞIN oyunu, ev sahibinin
+   haritası hazır olunca kendiliğinden açılıp bağlanır (yarım dakika ile 2 dakika arası
+   sürebilir). Arkadaş bu sırada menüyü kapatmasın, beklesin.
+7. Oyun ilk açıldığında Windows güvenlik duvarı sorarsa: "Özel" VE "Ortak" ağ
+   kutularını işaretleyip "Erişime izin ver" deyin ("İptal" DEMEYİN).
+8. Maç bitince ikinizin de menüsünde sonuç ekranı çıkar.
+
+ARKADAŞLA OYNARKEN SORUN OLURSA
+- Arkadaş "sunucuya ulaşılamıyor" diyorsa: ev sahibinin OMDU'su açık mı? İkiniz de
+  Radmin VPN'de aynı ağda ve yeşil misiniz? Ev sahibinin IP'sini doğru mu yazdınız?
+- Arkadaşın oyunu açılıyor ama maça giremiyorsa: ev sahibi OMDU-Kurulum.exe'yi açıp
+  "Arkadaşlarım bağlanabilsin" işaretliyken "Onar / Güncelle" desin ve izin sorusuna
+  "Evet" desin (güvenlik duvarı kuralları yeniden eklenir; daha önce "İptal" ile
+  oluşan engelleme kuralları da silinir). Sonra maçı yeniden başlatın.
+- İkinizin oyun dosyaları aynı olmalı: emin değilseniz ikiniz de Steam'de
+  "Oyun dosyalarının bütünlüğünü doğrula" yapın, sonra OMDU simgesiyle açın.
+- Ev sahibinin günlükleri: %LOCALAPPDATA%\OMDU-Server\server.log ve
+  oyun klasöründe Binaries\Win64\omdu_hook.log. Arkadaşınkiler de aynı yerlerdedir.
+
+Başka yollar (Radmin VPN yerine):
+- ZeroTier: ikiniz de zerotier.com'dan kurar, ev sahibi my.zerotier.com'da bir ağ açar,
+  arkadaş o ağın kimliğine (Network ID) katılır, ev sahibi sitede arkadaşın yanındaki
+  "Auth" kutusunu işaretler. Gerisi yukarıdakiyle aynı (ZeroTier IP'sini verin).
+- Aynı evde (aynı modem): VPN gerekmez, ev sahibinin yerel IP'sini (192.168.x.x) verin.
+- VPN olmadan, port yönlendirme: ev sahibinin modeminde TCP 2302, 8080, 8081 ve
+  UDP 7777'yi ev sahibinin bilgisayarına yönlendirin; arkadaş ev sahibinin internet
+  (dış) IP'sini yazar. Birçok internet sağlayıcısında (CGNAT) bu çalışmaz; o yüzden
+  Radmin VPN önerilir.
+- İleri düzey: sunucu arkadaşa yanlış adres veriyorsa %LOCALAPPDATA%\OMDU-Server\match-config.json
+  içine "PublicAddress": "26.12.34.56" (ev sahibinin VPN IP'si) yazın ve OMDU'yu yeniden açın.
+
+NELER DEĞİŞİR
+- Dashboard\Bin\SpitfireDashboard_Data\Managed\Assembly-CSharp.dll  (sunucu anahtarı)
+- Dashboard\Bin\SpitfireDashboard_Data\Resources\DashboardConfig.xml (sunucu adresi: 127.0.0.1,
+  arkadaş modunda arkadaşınızın IP'si)
+- Varsa oyun eklentisi: Binaries\Win64 içine bir DLL
+- Maç başında sunucu SpitfireGame\Config\DefaultGame.ini ve DefaultCharacterData.ini dosyalarını yazar.
+Hepsinin orijinali %LOCALAPPDATA%\OMDU-Server\backup klasöründe SHA-256 ile saklanır.
+Sadece oyun sürümü 11118 desteklenir; başka sürümde kurulum hiçbir şeyi değiştirmeden durur.
+
+-- English, short --
+1) Extract the zip, run OMDU-Kurulum.exe (SmartScreen: More info > Run anyway).
+2) Check the game folder, click "Kur / Install".
+3) With Steam running, double-click the "OMDU" desktop icon.
+4) Uninstall: Start menu > OMDU > "OMDU Kurulum - Kaldır" restores the original files exactly.
+5) Playing with a friend (recommended: Radmin VPN, free, no router setup):
+   both install Radmin VPN; the host creates a network, the friend joins it.
+   Host: tick "Friends may connect", click Install/Repair, accept the UAC prompt (firewall:
+   TCP 2302/8080/8081, UDP 7777), give the friend the [VPN] IP (26.x.x.x).
+   Friend: with the host's OMDU running, click "Join a friend" and enter that IP; read any
+   version warning. In game: add each other as friends, the host invites the friend to a
+   party, picks Survival/Endless, both Ready, host Launches. The host's game starts first;
+   the friend's game starts by itself once the host's map is loaded. Same OMDU-Kurulum.zip
+   and Steam-verified game files on both PCs. Without a VPN: forward TCP 2302, 8080, 8081
+   and UDP 7777 to the host (often impossible behind CGNAT).

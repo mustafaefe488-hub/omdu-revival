@@ -1,0 +1,75 @@
+OMDU UNCHAINED - GRAFIK PAKETI v2 (OKU BENI)
+============================================
+Kurulu: ReShade 6.9.0 (Addon surumu, reshade.me resmi imzali) + 3 hazir preset.
+Dosyalar: oyun klasoru\Binaries\Win64 icinde
+  d3d9.dll, ReShade.ini, OMDU-Grafik.ini (varsayilan), OMDU-Grafik-Hafif.ini,
+  OMDU-Grafik-Ultra.ini, reshade-shaders\, reshade-screenshots\
+X3DAudio1_7.dll sunucu yamasidir, ona DOKUNMA.
+
+v2'DE NE DEGISTI
+  - Ortam golgesi artik iMMERSE MXAO (qUINT MXAO'nun yeni nesli, daha temiz
+    ve daha hizli). Eski qUINT MXAO dosyalari duruyor ama kapali (yedek).
+  - Yeni: iMMERSE SOLARIS - hafif bloom (parlak yerlerde yumusak isik tasmasi).
+    Dusuk ayarli; goruntuyu soluk/sisli yapmasin diye bilerek zayif.
+  - Sahte GI'nin (Glamayre) kendi golgesi azaltildi (MXAO + oyunun AO'su var).
+  - Canlilik (Vibrance) 0.05'e indi: NVIDIA RTX HDR zaten renkleri canlandiriyor.
+  - Sira: MXAO -> Sahte GI -> SOLARIS -> Vibrance -> SMAA -> CAS (netlik sonda).
+
+TUSLAR (sadece macta calisir, ana menude degil)
+  Bu laptopta Home/End/PgUp/PgDn ayri tus degil, Fn ile basilir:
+  Home  (Fn + Sol ok)   : ReShade menusu
+  End   (Fn + Sag ok)   : Tum efektleri ac/kapa (once/sonra karsilastirmasi)
+  PgDn  (Fn + Asagi ok) : Sonraki preset
+  PgUp  (Fn + Yukari ok): Onceki preset
+  F12                   : Ekran goruntusu (reshade-screenshots klasorune)
+  (Klavyende Fn tuslari farkliysa tuslarin uzerindeki kucuk yazilara bak.)
+Sol ustte FPS sayaci var; istemezsen Home > Settings > Show FPS kapat.
+
+PRESETLER
+  OMDU-Grafik (ana)  : iMMERSE MXAO ortam golgesi + sahte GI (isik/renk
+                       yayilimi) + hafif SOLARIS bloom + canlilik + SMAA kenar
+                       yumusatma + AMD CAS netlik.
+  OMDU-Grafik-Ultra  : ayni efektler, MXAO ve bloom daha yuksek kalitede.
+                       En agir olani. (v1'deki renkli isik sekmesi qUINT'e
+                       aitti; istersen listede qUINT MXAO'yu acabilirsin.)
+  OMDU-Grafik-Hafif  : derinlik istemez: SMAA + netlik + canlilik. En hafif.
+FPS: v1 ana preset ~110 FPS idi (RTX 4060 Laptop, 2560x1600). v2 henuz
+olculmedi; benzer veya biraz dusuk beklenir. FPS dusukse Hafif'e gec, ya da
+Home > iMMERSE: MXAO > Sample Quality'yi bir kademe dusur.
+
+AYAR IPUCLARI (Home menusunde)
+  Bloom fazla/az: iMMERSE: SOLARIS > Bloom Intensity (ana 0.18).
+  Golge fazla koyu: iMMERSE: MXAO > Ambient Occlusion Amount (ana 0.40).
+  Renkler fazla canli (RTX HDR ile): Vibrance'i 0'a cek.
+
+DERINLIK KONTROLU (golge/GI/bloom efektleri icin, bir kere)
+ 1) Macta Home'a bas, listede DisplayDepth'i isaretle.
+    Dogru: yakin SIYAH, uzak BEYAZ, sekiller karakterle ust uste.
+ 2) Bembeyaz/simsiyahsa: Add-ons sekmesi > Generic Depth > 2560x1600 olan ve
+    en cok draw call'u olan buffer'i sec; "Copy depth buffer before clear
+    operations" kutusunu degistirip bak.
+ 3) Ters ise (yakin beyaz): Settings > global preprocessor icinde
+    RESHADE_DEPTH_INPUT_IS_REVERSED=1. Bas asagi ise IS_UPSIDE_DOWN=1.
+ 4) Bitince DisplayDepth'i kapat. Hic olmazsa Hafif preset'i kullan.
+
+SORUN CIKARSA (oyun cokerse / garip goruntu)
+  Bir efekt hata verirse (kirmizi yazi): Home'da o efekti kapat; MXAO icin
+  yedek olarak qUINT MXAO'yu ac.
+  Hizli kapatma: Binaries\Win64\d3d9.dll dosyasinin adini d3d9.dll.off yap.
+  Geri acmak icin adini tekrar d3d9.dll yap.
+  Tamamen kaldirmak: yukaridaki ReShade dosyalarini sil (+ ReShade.log).
+  v1'e donmek: v1 klasorundeki dosyalari ayni yere geri kopyala.
+
+DIGER AYAR DEGISIKLIKLERI VE YEDEKLERI
+  Documents\My Games\Orcs Must Die Unchained\SpitfireGame\Config\
+    SpitfireEngine.ini, SpitfireSystemSettings.ini
+    yedekler: *.grafik-yedek (en orijinal), *.grafik-yedek2 (1. tur sonrasi)
+  Oyun klasoru\Engine\Config\ConsoleVariables.ini
+    yedek: ConsoleVariables.ini.grafik-yedek
+  Geri almak icin yedegi orijinal adla uzerine kopyala.
+  Oyunun grafik menusunden ayar degistirirsen bazi degerler eski haline
+  donebilir; oyle olursa Claude'a soyle, tekrar yazar.
+
+Not: shader'lar kisisel kullanim icindir, baskasina dagitma (lisanslar
+reshade-shaders\LICENSES icinde). Ozellikle iMMERSE ve qUINT (Pascal
+Gilcher) dosyalarinin paylasilmasi/yeniden yayinlanmasi lisansla yasaktir.

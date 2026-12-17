@@ -1,0 +1,75 @@
+diff -ruN a/omdu-server/Protocol/ArrayManager.cs b/omdu-server/Protocol/ArrayManager.cs
+--- a/omdu-server/Protocol/ArrayManager.cs	2026-12-17 22:34:54.090055031 +0000
++++ b/omdu-server/Protocol/ArrayManager.cs	2026-12-17 22:34:54.092275057 +0000
+@@ -716,11 +716,15 @@
+ 		return list;
+ 	}
+ 
++	// Server change (speed only, same bytes on the wire): the client's version grows the buffer by 128 bytes per
++	// call, which makes big packets quadratic (ResponseLevelUnlocks took ~130 ms per login). Grow geometrically;
++	// every SerializeMessage trims the buffer to its final length.
+ 	private static void EnsureArrayIsLargeEnough(ref byte[] data, int offset, int lengthToAdd)
+ 	{
+-		while (data.GetLength(0) < offset + lengthToAdd)
++		int needed = offset + lengthToAdd;
++		if (data.Length < needed)
+ 		{
+-			Array.Resize(ref data, data.GetLength(0) + 128);
++			Array.Resize(ref data, Math.Max(needed, Math.Max(data.Length * 2, 128)));
+ 		}
+ 	}
+ 
+diff -ruN a/omdu-server/Protocol/eEmailTemplateType.cs b/omdu-server/Protocol/eEmailTemplateType.cs
+--- a/omdu-server/Protocol/eEmailTemplateType.cs	2026-12-17 22:34:54.095244184 +0000
++++ b/omdu-server/Protocol/eEmailTemplateType.cs	2026-12-17 22:34:54.096975927 +0000
+@@ -5,8 +5,8 @@
+ [ProtoContract(Name = "eEmailTemplateType")]
+ public enum eEmailTemplateType
+ {
+-	[ProtoEnum(Name = "eEmailTemplateType_RegistrationWelcomeEmail", Value = 0)]
++	[ProtoEnum(Name = "eEmailTemplateType_RegistrationWelcomeEmail")]
+ 	eEmailTemplateType_RegistrationWelcomeEmail,
+-	[ProtoEnum(Name = "eEmailTemplateType_ForgotPasswordEmail", Value = 1)]
++	[ProtoEnum(Name = "eEmailTemplateType_ForgotPasswordEmail")]
+ 	eEmailTemplateType_ForgotPasswordEmail
+ }
+diff -ruN a/omdu-tests/ClientSrc/Data/RDBQuestDefinitionProto.cs b/omdu-tests/ClientSrc/Data/RDBQuestDefinitionProto.cs
+--- a/omdu-tests/ClientSrc/Data/RDBQuestDefinitionProto.cs	2026-12-17 22:34:54.101892914 +0000
++++ b/omdu-tests/ClientSrc/Data/RDBQuestDefinitionProto.cs	2026-12-17 22:34:54.104244435 +0000
+@@ -2,8 +2,10 @@
+ 
+ public class RDBQuestDefinitionProto : RDBObject
+ {
++	// [test-harness] .NET's XmlSerializer rejects a 'new' member with different attributes (Mono accepts it);
++	// same XML mapping, expressed without hiding RDBObject.GUID.
+ 	[XmlElement("QuestDefinitionGUID")]
+-	public new ulong GUID { get; set; }
++	public ulong QuestDefinitionGUID { get { return GUID; } set { GUID = value; } }
+ 
+ 	public eQuestType QuestType { get; set; }
+ 
+diff -ruN a/omdu-tests/ClientSrc/RDBSocket.cs b/omdu-tests/ClientSrc/RDBSocket.cs
+--- a/omdu-tests/ClientSrc/RDBSocket.cs	2026-12-17 22:34:54.098500063 +0000
++++ b/omdu-tests/ClientSrc/RDBSocket.cs	2026-12-17 22:34:54.100292340 +0000
+@@ -1,3 +1,4 @@
++// VERBATIM COPY of the decompiled client's RDBSocket.cs except for the two lines marked [test-harness].
+ using System;
+ using System.Collections;
+ using System.IO;
+@@ -245,7 +246,7 @@
+ 		rNGCryptoServiceProvider.GetBytes(array);
+ 		rawBits = array;
+ 		RSACryptoServiceProvider rSACryptoServiceProvider = new RSACryptoServiceProvider();
+-		rSACryptoServiceProvider.FromXmlString("<RSAKeyValue><Modulus>v3Sdy0qvlS1SVrHRmo5jLIZtHxkidSznT4x2WO4F/FPWay1fRYpHAHTojFeLCAseZR2ASsQrq2q/vfVfsWEV2hbioUiDXHMihUCcgzrdJ4hXG265W4BFuLWEWGFYwioC+yUO2+8rPY2fq5V+aEBxjW6jPQ1j7/DGjMJxXekuqoQEK2g/rFNvNdBn/v33Ff5Y4CJ18XdnMAxM4TVy0SqnSltAMhmjl3RV1Yl/R2qhMBVEQINaVUbMAZC63a8Uj4+wcylTkcs3T/tJiPvhyACnX9NfUsW2M+XTVoR6JTUadoS1F8wfsTp+auYjGv8iQqLeguxs6hPjoyK4c07oZrAbUHg2cjA4+EU7dHTeKjmbZBnmKU0Z4nw+XIRxDTFkYAhRVXhl73vL7m74PsuL8DvCmyQkyzbaedmqxBz+mT1U0Yef0G9IxKE6sfThY1UYYsvIaaLyxbjUebG/wydWsRNz8GMzOLuvCvQSSWCglUvaUXqjmt83ElekKVM/FJE6fVhd</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>");
++		rSACryptoServiceProvider.FromXmlString(TestEnv.PatchPublicKey("<RSAKeyValue><Modulus>v3Sdy0qvlS1SVrHRmo5jLIZtHxkidSznT4x2WO4F/FPWay1fRYpHAHTojFeLCAseZR2ASsQrq2q/vfVfsWEV2hbioUiDXHMihUCcgzrdJ4hXG265W4BFuLWEWGFYwioC+yUO2+8rPY2fq5V+aEBxjW6jPQ1j7/DGjMJxXekuqoQEK2g/rFNvNdBn/v33Ff5Y4CJ18XdnMAxM4TVy0SqnSltAMhmjl3RV1Yl/R2qhMBVEQINaVUbMAZC63a8Uj4+wcylTkcs3T/tJiPvhyACnX9NfUsW2M+XTVoR6JTUadoS1F8wfsTp+auYjGv8iQqLeguxs6hPjoyK4c07oZrAbUHg2cjA4+EU7dHTeKjmbZBnmKU0Z4nw+XIRxDTFkYAhRVXhl73vL7m74PsuL8DvCmyQkyzbaedmqxBz+mT1U0Yef0G9IxKE6sfThY1UYYsvIaaLyxbjUebG/wydWsRNz8GMzOLuvCvQSSWCglUvaUXqjmt83ElekKVM/FJE6fVhd</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>")); // [test-harness] = the installer's same-length modulus patch
+ 		byte[] inArray = rSACryptoServiceProvider.Encrypt(array, fOAEP: false);
+ 		return Convert.ToBase64String(inArray);
+ 	}
+@@ -553,6 +554,7 @@
+ 					array = DecompressByteArray(array);
+ 				}
+ 				BotNetMessage botNetMessage = MessageUtil.Deserialize(array);
++				TestHooks.OnPacketReceived(this, array, botNetMessage, botNetBasePacket.IsCompressed, botNetBasePacket.Length); // [test-harness]
+ 				if (botNetMessage == null)
+ 				{
+ 					RDebugLog.Warning("Failed to deserialize packet of type: " + BitConverter.ToUInt16(array, 0) + ". Was it a bad type?", 2);
