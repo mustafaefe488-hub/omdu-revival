@@ -6,6 +6,7 @@ A `cdn` folder next to the installed server overrides/extends it with the same r
 | Path | Origin |
 |------|--------|
 | `News/patch-2-7.html` | Written for this server: a summary (not a copy) of the published Patch 2.7 "A Betta Meta" notes (Orcs Must Die! Unchained wiki, https://orcsmustdieunchained.gamepedia.com/Patch_2.7) and the 2.7.1 changelog of 2018-04-25 (https://games.softpedia.com/progChangelog/Orcs-Must-Die-Unchained-Changelog-146415.html). Opened by the home page's large tile. |
+| `Mod/progress.png` | Drawn for this project (abstract bar chart); the picture of mod mode's "Progress+" page (docs/progress-mod.md). |
 
 ## Not recoverable (nothing served, client falls back)
 

@@ -17,7 +17,7 @@ using NetworkProtocols;
 public static partial class Program
 {
     static string ServerDir => Environment.GetEnvironmentVariable("OMDU_SERVER_DIR");
-    static string AccountsDir => Path.Combine(ServerDir, "accounts");
+    static string AccountsDir => Path.Combine(ServerDir, ModRun ? "accounts-mod" : "accounts");
 
     static void SaveSafety()
     {
@@ -123,8 +123,8 @@ public static partial class Program
     static void MissingFileRestoredFromRollingBackup(string template)
     {
         ulong id = NewSteamId();
-        string older = Path.Combine(ServerDir, "account-backups", "2020-01-01_000000", "accounts");
-        string newer = Path.Combine(ServerDir, "account-backups", "2020-01-02_000000", "accounts");
+        string older = Path.Combine(ServerDir, "account-backups", "2020-01-01_000000", Path.GetFileName(AccountsDir));
+        string newer = Path.Combine(ServerDir, "account-backups", "2020-01-02_000000", Path.GetFileName(AccountsDir));
         Directory.CreateDirectory(older);
         Directory.CreateDirectory(newer);
         File.WriteAllText(Path.Combine(older, id + ".json"), AccountJson(template, id, "Older" + id % 1000, 5));

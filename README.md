@@ -32,6 +32,7 @@ modes that have not yet been verified in-game.
 | Endless, Chaos Trials (keystone modifiers), weekly challenges | Implemented, in-game verification in progress |
 | Online co-op with friends (LAN / VPN) | Implemented, in-game verification in progress |
 | Sabotage (two linked game worlds) | Implemented, in-game verification in progress |
+| Mod mode: optional extra progression (streaks, season, mastery, prestige) on a separate copy of the account | Implemented, in-game verification in progress |
 
 ## Architecture
 
@@ -76,6 +77,8 @@ currently in Turkish; an English version is on the roadmap.
 - **Faithful to the final live patch.** Gameplay, balance and content are reproduced, not redesigned. Values are taken
   from the client's data and code wherever they exist. Remaining estimates are marked `GUESS` in the source and listed
   in [`omdu-server/docs/feature-coverage.md`](omdu-server/docs/feature-coverage.md).
+- **Additions stay optional.** Anything the live game did not have lives in mod mode, which has its own shortcut and its
+  own accounts; see [`omdu-server/docs/progress-mod.md`](omdu-server/docs/progress-mod.md).
 - **Unmodified game content.** Only a proxy DLL and configuration are added, and everything the installer changes can
   be restored.
 - **Safe saves.** Account data uses atomic writes, rolling backups and corruption recovery.
@@ -92,6 +95,7 @@ currently in Turkish; an English version is on the roadmap.
 - [`omdu-server/docs/game-re.md`](omdu-server/docs/game-re.md): reverse-engineering notes on the game binary and scripts
 - [`omdu-server/docs/match-design.md`](omdu-server/docs/match-design.md): match hosting and result flow
 - [`omdu-server/docs/feature-coverage.md`](omdu-server/docs/feature-coverage.md): feature coverage and known gaps
+- [`omdu-server/docs/progress-mod.md`](omdu-server/docs/progress-mod.md): mod mode, its rewards and settings
 - [`omdu-hook/README.md`](omdu-hook/README.md): hook internals and command-line switches
 
 ## Acknowledgements

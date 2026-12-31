@@ -5,6 +5,7 @@
 #   ./run-tests.sh                 # build + run everything
 #   OMDU_TEST_VERBOSE=1 ./run-tests.sh   # also print every client log line / UI callback
 #   KEEP=1 ./run-tests.sh          # keep the scratch dir (server.log, accounts/*.json)
+#   MOD=1 ./run-tests.sh           # the same run against a server in mod mode (omdu-server/docs/progress-mod.md)
 #
 # The simulation (OmduTests.csproj) compiles the decompiled client's OWN code: RDBSocket (framing, AES,
 # RSA, SharpCompress deflate), RDBDataConnectionMgr (adapted: no MonoBehaviour), every RService* and the
@@ -74,6 +75,9 @@ cat > "$SERVER_OUT/match-config.json" <<JSON
   "DataMapFile": "$CLIENT_DATA/Resources/DataMap.xml", "GameRoot": "$GAME_ROOT",
   "SabotageOpponent": "Manual" }
 JSON
+ACCOUNTS=accounts
+if [ "${MOD:-0}" = "1" ]; then ACCOUNTS=accounts-mod; echo '{ "Enabled": true }' > "$SERVER_OUT/progress-mod.json"; fi
+export OMDU_MOD="${MOD:-0}"
 # Bound to all interfaces like "friends may connect": the co-op stage's guest connects through a non-loopback address.
 start_server() {
   (cd "$SERVER_OUT" && exec dotnet OmduServer.dll --bind 0.0.0.0 --game-port "$GAME_PORT" --http-port "$HTTP_PORT" >> "$WORK/server.stdout" 2>&1) &
@@ -102,7 +106,7 @@ set +e
 LC_FAIL=0
 lc_fail() { echo "   FAIL: $*"; LC_FAIL=1; }
 accounts_ok() {
-  python3 - "$SERVER_OUT/accounts" <<'PY'
+  python3 - "$SERVER_OUT/$ACCOUNTS" <<'PY'
 import json, os, sys
 d = sys.argv[1]; bad = []
 for f in os.listdir(d):
@@ -122,7 +126,7 @@ grep -q "saving everything (stop request)" "$SERVER_OUT/server.log" || lc_fail "
 accounts_ok || lc_fail "account files damaged after the clean stop"
 
 if start_server; then
-  ls -d "$SERVER_OUT/account-backups/$(date +%Y-%m-%d)_"*/accounts >/dev/null 2>&1 || lc_fail "no account backup made at server start"
+  ls -d "$SERVER_OUT/account-backups/$(date +%Y-%m-%d)_"*/$ACCOUNTS >/dev/null 2>&1 || lc_fail "no account backup made at server start"
   # Same folder, other ports: must refuse to run (it would write the same account files).
   (cd "$SERVER_OUT" && timeout 30 dotnet OmduServer.dll --game-port "$(free_port)" --http-port "$(free_port)" > "$WORK/second.stdout" 2>&1)
   ec=$?

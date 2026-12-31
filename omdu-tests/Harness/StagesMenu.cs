@@ -36,6 +36,7 @@ public static partial class Program
         Step("prologue mission (StartCampaignMission)", PrologueMission);
         Step("keystones", Keystones);
         Step("community event: goals, boost, rewards", CommunityEvent);
+        Step("mod mode: bonuses, progress page, account copy (original run: none of it)", ProgressModStage);
         Step("feats: profile Feats tab, Sabotage unlock, achievement reward claim", Feats);
         Step("snapshot for persistence", Snapshot);
     }
