@@ -258,6 +258,7 @@ public static class MatchAccountBridge
                 Stats = st,
                 PartyLeader = IsPartyLeader(s, o),
                 RiftPointsLeft = o.RemainingRiftPoints,
+                Humans = o.PartySize,
             };
             return s.ApplyMatchResult(r, send: false);
         }

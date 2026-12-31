@@ -15,6 +15,8 @@ namespace OmduServer;
 //                                             "join a friend" mode patches it into the friend's menu.
 //   BaseCDNContentURL -> /cdn/...           : images, text blocks and videos (CdnContent.cs)
 //   /forums /support /report /leaderboards /chests /refer /eula /tos : the dashboard's web links (LinkPages.cs)
+//   /omdu/mode                              : "mod" or "original" (ProgressMod.cs; the launcher's two shortcuts)
+//   /omdu/progress                          : JSON with the mod-mode progress of the players online here
 //   /omdu/info                              : JSON {protocol, gamePort, hook, gameExe}: what the friend's setup compares
 //                                             with its own install (same menu protocol, same game exe, same hook DLL).
 // Plain TcpListener so it needs no admin rights or URL ACL on Windows.
@@ -198,6 +200,15 @@ public sealed class HttpFrontend
                 {
                     status = 404;   // browsers ask for it when a link page opens
                     body = "not found";
+                }
+                else if (path.Equals("/omdu/mode", StringComparison.OrdinalIgnoreCase))
+                {
+                    body = ProgressMod.Enabled ? "mod" : "original";
+                }
+                else if (path.Equals("/omdu/progress", StringComparison.OrdinalIgnoreCase))
+                {
+                    contentType = "application/json; charset=utf-8";
+                    body = ProgressMod.Json();
                 }
                 else if (path.StartsWith("/omdu/info", StringComparison.OrdinalIgnoreCase))
                 {

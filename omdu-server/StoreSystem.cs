@@ -207,10 +207,16 @@ public static class StoreChests
     };
 
     // Lower rarity is more likely (weights 50/30/15/5).
-    private static ItemDef Pick(List<ItemDef> pool, PlayerAccount a)
+    // minStars: mod mode's guarantee for the first card of a chest (ProgressMod.GuaranteedStars), 0 = none.
+    private static ItemDef Pick(List<ItemDef> pool, PlayerAccount a, int minStars = 0)
     {
+        for (; minStars > 0; minStars--)
+        {
+            var good = pool.Where(d => d.Stars >= minStars && !(AccountInventory.IsSingleOwnership(d.Type) && a.Owns(d.Guid))).ToList();
+            if (good.Count > 0) { pool = good; break; }
+        }
         if (pool.Count == 0) return null;
-        int Weight(ItemDef d) => (d.Stars <= 1 ? 50 : d.Stars == 2 ? 30 : d.Stars == 3 ? 15 : 5) * (AccountInventory.IsSingleOwnership(d.Type) && a.Owns(d.Guid) ? 0 : 1);
+        int Weight(ItemDef d) => (d.Stars <= 1 ? 50 : d.Stars == 2 ? 30 : d.Stars == 3 ? 15 : 5) * (AccountInventory.IsSingleOwnership(d.Type) && a.Owns(d.Guid) ? 0 : 1) * ProgressMod.CardWeight(a, d);
         int total = pool.Sum(Weight);
         if (total == 0) return pool[Rng.Next(pool.Count)];
         int roll = Rng.Next(total);
@@ -293,14 +299,18 @@ public static class StoreChests
             if (pool.Count == 0) pool = Pool(i => i.Has(AccountSource.Bucket1), CardTypes);
             cards = 2;
         }
+        bool cardChest = chest is >= 1 and <= 7 or >= 201 and <= 204 or 10 or 11 or >= 4101 and <= 4412;
+        int guaranteed = cardChest ? ProgressMod.GuaranteedStars(a) : 0, best = 0;
         for (int c = 0; c < cards; c++)
         {
-            var d = Pick(pool, a);
+            var d = Pick(pool, a, c == 0 ? guaranteed : 0);
             if (d == null) break;
+            best = Math.Max(best, d.Stars);
             var existing = r.Items.FirstOrDefault(i => i.Guid == d.Guid);
             if (existing != null) existing.Count += Copies(d);
             else r.Items.Add(new ItemGrant(d.Guid, Copies(d)));
         }
+        if (cardChest) ProgressMod.OnCardChest(a, best);
         return r;
     }
 }

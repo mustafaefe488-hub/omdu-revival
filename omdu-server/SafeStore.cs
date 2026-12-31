@@ -100,7 +100,7 @@ public static class SafeFile
     }
 }
 
-// Rolling backups of accounts\*.json and social.json in <server>\account-backups\<yyyy-MM-dd_HHmmss>\.
+// Rolling backups of accounts\*.json, accounts-mod\*.json (mod mode) and social.json in <server>\account-backups\<yyyy-MM-dd_HHmmss>\.
 // One at every server start (before anyone logs in) and one a day while it runs. Kept: the 3 newest, plus the newest
 // of each of the last 7 days that have one. Only files that parse are copied, so a backup is never a broken file.
 // (The installer's own backup\ folder holds original game files and is removed on uninstall; this one is not.)
@@ -131,7 +131,7 @@ public static class DailyBackup
         catch { return new List<string>(); }
     }
 
-    // Newest backed-up copy of a file: rel is "accounts/<id>.json" or "social.json".
+    // Newest backed-up copy of a file: rel is "accounts/<id>.json", "accounts-mod/<id>.json" or "social.json".
     public static IEnumerable<string> CopiesOf(string rel) =>
         Folders().Select(d => Path.Combine(d, rel.Replace('/', Path.DirectorySeparatorChar))).Where(File.Exists);
 
@@ -154,9 +154,9 @@ public static class DailyBackup
     private static void MakeBackup()
     {
         var files = new List<(string src, string rel)>();
-        if (Directory.Exists(_accountsDir))
-            foreach (string f in Directory.GetFiles(_accountsDir, "*.json"))
-                if (Path.GetExtension(f).Equals(".json", StringComparison.OrdinalIgnoreCase)) files.Add((f, Path.Combine("accounts", Path.GetFileName(f))));
+        foreach (string dir in new[] { _accountsDir, Path.Combine(_baseDir, ProgressMod.AccountsFolder) }.Where(Directory.Exists))
+            foreach (string f in Directory.GetFiles(dir, "*.json"))
+                if (Path.GetExtension(f).Equals(".json", StringComparison.OrdinalIgnoreCase)) files.Add((f, Path.Combine(Path.GetFileName(dir), Path.GetFileName(f))));
         string social = Path.Combine(_baseDir, "social.json");
         if (File.Exists(social)) files.Add((social, "social.json"));
         if (files.Count == 0) return;
@@ -166,7 +166,7 @@ public static class DailyBackup
         if (Directory.Exists(dest)) return;
         string work = dest + ".partial";
         if (Directory.Exists(work)) Directory.Delete(work, true);
-        Directory.CreateDirectory(Path.Combine(work, "accounts"));
+        foreach (var (_, rel) in files) Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(work, rel)));
         int copied = 0;
         foreach (var (src, rel) in files)
         {

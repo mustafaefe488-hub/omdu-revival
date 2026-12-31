@@ -249,13 +249,14 @@ public static class CommunityEventProgress
                 push.CommunityContributionForEvents.Add(contrib);
             }
         }
+        ProgressModPage.AddUpdate(push, viewer);
         return push;
     }
 
     // After a game: everyone online sees the new totals.
     public static void BroadcastUpdate()
     {
-        if (CommunityEvents.Events.Count == 0) return;
+        if (CommunityEvents.Events.Count == 0 && !ProgressMod.Enabled) return;
         foreach (var s in MatchRegistry.Online.ToList())
             if (s.Account != null) s.SafeSend(BuildUpdate(s.Account));
     }

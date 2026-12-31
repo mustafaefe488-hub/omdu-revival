@@ -51,8 +51,10 @@ public sealed partial class ClientSession
         GrantDailyLoginIfDue();
 
         // Community events: rewards earned while offline (goals others finished), this player's contributions.
-        if (CommunityEvents.Events.Count > 0)
+        if (CommunityEvents.Events.Count > 0 || ProgressMod.Enabled)
         {
+            if (ProgressMod.PayMilestones(Account)) SaveAccount();
+            if (ProgressMod.Enabled) Send(CommunityEvents.BuildList(Account));
             CommunityEventProgress.GrantPending(Account);
             Send(CommunityEventProgress.BuildUpdate(Account));
         }

@@ -125,7 +125,8 @@ public static class CommunityEvents
     }
 
     // The login push (Handlers.Config sends it with the server proto data).
-    public static PushPlayerCommunityEventsListForNetwork BuildList()
+    // viewer: the logged-in player, for the personal mod-mode page (ProgressModPage); null before the login.
+    public static PushPlayerCommunityEventsListForNetwork BuildList(PlayerAccount viewer = null)
     {
         var now = DateTime.UtcNow;
         var list = new PushPlayerCommunityEventsListForNetwork();
@@ -135,6 +136,7 @@ public static class CommunityEvents
             else if (now < e.EndOn) list.EventsInRunningStage.Add(e);
             else if (now < e.PostEndOn) list.EventsInPostEndStage.Add(e);
         }
+        ProgressModPage.AddEvents(list, viewer);
         return list;
     }
 

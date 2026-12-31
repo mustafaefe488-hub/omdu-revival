@@ -45,7 +45,11 @@ public static class Program
         string accountsDir = Path.Combine(baseDir, "accounts");
         DailyBackup.Init(baseDir, accountsDir);
         DailyBackup.RunIfDue(atStartup: true);   // before anyone logs in: the state the last session left
-        var db = new AccountStore(accountsDir);
+        // Mod mode keeps its own accounts, copied from the original ones when a player first logs in (ProgressMod.cs).
+        ProgressMod.Init(baseDir);
+        string originalAccounts = accountsDir;
+        if (ProgressMod.Enabled) accountsDir = Path.Combine(baseDir, ProgressMod.AccountsFolder);
+        var db = new AccountStore(accountsDir, ProgressMod.Enabled ? originalAccounts : null);
         SocialStore.Init(baseDir, db, accountsDir);
         CommunityEvents.Init(baseDir);
         CdnContent.Init(baseDir);      // optional "cdn" folder next to the server, over the files compiled in

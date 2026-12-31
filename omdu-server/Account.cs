@@ -80,6 +80,10 @@ public sealed class PlayerAccount
 
     public HashSet<ulong> PurchasedOffers { get; set; } = new();
     public HashSet<ulong> UnlockedVipSlots { get; set; } = new();
+
+    // Mod mode only (ProgressMod.cs); original accounts never get this field.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ModProgress Mod { get; set; }
 }
 
 public sealed class OwnedItem
@@ -273,7 +277,7 @@ public sealed class AccountUnavailableException : Exception
 // Saves are atomic (SafeFile) and serialized per account; failed saves are retried by Maintenance().
 public sealed class AccountStore
 {
-    private readonly string _dir;
+    private readonly string _dir, _seedDir;
     private static readonly JsonSerializerOptions Opts = new() { WriteIndented = true };
     private readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, PlayerAccount> _live = new();
     private readonly System.Collections.Concurrent.ConcurrentDictionary<ulong, PlayerAccount> _liveByAccountId = new();
@@ -283,9 +287,12 @@ public sealed class AccountStore
 
     public static AccountStore Instance { get; private set; }
 
-    public AccountStore(string dir)
+    // seedDir: where a player's account is copied from when this folder has none yet (mod mode starts from the original
+    // account). Only ever read.
+    public AccountStore(string dir, string seedDir = null)
     {
         _dir = dir;
+        _seedDir = seedDir;
         System.IO.Directory.CreateDirectory(dir);
         Instance = this;
     }
@@ -305,7 +312,9 @@ public sealed class AccountStore
             if (_live.TryGetValue(steamId, out known)) return known;
             string path = PathFor(steamId);
             var candidates = new List<string> { path, path + ".bak" };
-            candidates.AddRange(DailyBackup.CopiesOf("accounts/" + steamId + ".json"));
+            candidates.AddRange(DailyBackup.CopiesOf(Path.GetFileName(_dir) + "/" + steamId + ".json"));
+            string seed = _seedDir == null ? null : Path.Combine(_seedDir, steamId + ".json");
+            if (seed != null) { candidates.Add(seed); candidates.Add(seed + ".bak"); }
             var acct = SafeFile.ReadFirstValid(candidates, text => Parse(text, steamId), out string used, out bool ioFailure, out var corrupt);
             bool existed = candidates.Take(2).Any(File.Exists);
             if (acct == null && ioFailure)
@@ -313,7 +322,7 @@ public sealed class AccountStore
             bool created = false;
             if (acct == null)
             {
-                foreach (string c in corrupt) SafeFile.SetAside(c);
+                foreach (string c in corrupt.Where(InThisStore)) SafeFile.SetAside(c);
                 if (existed)
                     Log.Warn($"[save] ACCOUNT {steamId}: no readable copy of {path} (also tried .bak and {DailyBackup.FolderName}); " +
                              "the damaged files were kept next to it (*.damaged-*), starting a new account / HESAP DOSYASI BOZUK, kopyası saklandı");
@@ -321,9 +330,11 @@ public sealed class AccountStore
                 AccountStarter.Initialize(acct);
                 created = true;
             }
+            else if (seed != null && !existed && used.StartsWith(seed, StringComparison.Ordinal))
+                Log.Info($"[mod] account {steamId}: copied from the original account ({used})");
             else if (used != path)
             {
-                foreach (string c in corrupt) SafeFile.SetAside(c);
+                foreach (string c in corrupt.Where(InThisStore)) SafeFile.SetAside(c);
                 Log.Warn($"[save] account {steamId}: {Path.GetFileName(path)} was missing or damaged, restored from {used}");
             }
             if (acct.SteamId == 0) acct.SteamId = steamId;
@@ -339,6 +350,8 @@ public sealed class AccountStore
             return acct;
         }
     }
+
+    private bool InThisStore(string file) => _seedDir == null || !file.StartsWith(_seedDir + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     private static PlayerAccount Parse(string text, ulong steamId)
     {

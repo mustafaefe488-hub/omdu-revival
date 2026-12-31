@@ -36,6 +36,7 @@ public sealed class MatchResult
     public DataPlayerStats Stats { get; set; }   // this player's post-game stats row (feats: coin, combo, traps built...)
     public bool PartyLeader { get; set; }        // led a party of 2+ in this game (feat "Fearless Leader")
     public uint RiftPointsLeft { get; set; }     // rift points the team kept (community goal RiftPointsRemaining)
+    public int Humans { get; set; } = 1;         // people in the game, bots not counted (ProgressMod party bonus)
 }
 
 public static class AccountProgression
@@ -47,7 +48,7 @@ public static class AccountProgression
     {
         var awards = new List<BaseAwardItem>();
         a.TotalXp += xp;
-        if (a.Level >= AccountRules.MaxLevel) { a.Xp += xp; return awards; }
+        if (a.Level >= AccountRules.MaxLevel) { a.Xp += xp; ProgressMod.AddPrestigeXp(a, xp); return awards; }
         a.Xp += xp;
         while (a.Level < AccountRules.MaxLevel)
         {
@@ -57,7 +58,7 @@ public static class AccountProgression
             a.Level++;
             awards.Add(GrantLevelUnlock(a, a.Level));
         }
-        if (a.Level >= AccountRules.MaxLevel) a.Xp = 0;
+        if (a.Level >= AccountRules.MaxLevel) { ProgressMod.AddPrestigeXp(a, a.Xp); a.Xp = 0; }
         RefreshBucketUnlocks(a);
         return awards;
     }
@@ -196,6 +197,7 @@ public sealed partial class ClientSession
             }
         }
 
+        uint gameSkulls = skulls;
         var results = new GameResultsAward();
         results.Awards.Add(new BaseXP { Quantity = baseXp, HardAwardType = HardAwardTypes.XP });
         if (winXp > 0) results.Awards.Add(new WinningXP { Quantity = winXp, HardAwardType = HardAwardTypes.XP });
@@ -219,6 +221,13 @@ public sealed partial class ClientSession
             if (passSkulls > 0) results.Awards.Add(new PlayerBoostBonusSkullsEntry { BoostType = ePlayerBoostType.SurvivalBonus, Quantity = passSkulls, HardAwardType = HardAwardTypes.Skulls });
             totalXp += passXp; skulls += passSkulls;
         }
+        // Mod mode: percentages of the game's own XP and skulls, before milestones and Battle Pass. Smallest boost last: the
+        // reward page's running XP counter skips the last boost when the player has no Battle Pass (its total is right).
+        var mod = ProgressMod.OnGame(a, r, earnedXp, gameSkulls, (uint)Math.Clamp(bucket, 1ul, 4ul));
+        foreach (var (kind, xp) in mod.Xp.OrderByDescending(x => x.Xp))
+            results.Awards.Add(new CommunityEventXPBoostAward { EventBoostID = ProgressModPage.BoostId(kind), Quantity = xp, HardAwardType = HardAwardTypes.XP });
+        if (mod.Skulls > 0) results.Awards.Add(new BonusSkulls { Quantity = mod.Skulls, HardAwardType = HardAwardTypes.Skulls });
+        totalXp += mod.TotalXp; skulls += mod.Skulls;
         skulls += milestoneSkulls;   // their entries are on the StarAwards items (GameSummaryData sums every Skulls entry)
         a.Skulls += skulls;
         note.Items.Add(results);
@@ -373,6 +382,7 @@ public sealed partial class ClientSession
         var completedQuests = AccountQuests.OnMatch(a, r);
         AchievementSystem.OnMatch(a, r);
         CommunityEventProgress.OnMatch(this, r, note);
+        ProgressMod.PayMilestones(a);   // after the stars are stored
         AchievementSystem.Evaluate(a);
 
         note.EndingLevel = a.Level;
@@ -393,6 +403,7 @@ public sealed partial class ClientSession
         PushAchievements();
         PushNewMessages();
         PartyManager.BroadcastMemberUpdate(a.AccountId);   // party panel shows the new level
+        if (ProgressMod.Enabled) Send(CommunityEvents.BuildList(a));   // goal texts and targets move on
         CommunityEventProgress.BroadcastUpdate();           // community goal totals
         if (send) Send(note);
         return note;
