@@ -185,7 +185,8 @@ public sealed class SetupForm : Form
             try
             {
                 Actions.Install(game, autostart, _force, Log, allowFriends: friends);
-                Ui(() => WinPlatform.Info("Kurulum tamam! Masaüstündeki 'OMDU' simgesiyle oynayın.\nSetup complete! Play with the 'OMDU' icon on your desktop."));
+                Ui(() => WinPlatform.Info("Kurulum tamam! Masaüstündeki 'OMDU' simgesiyle oynayın.\nSetup complete! Play with the 'OMDU' icon on your desktop.\n\n" +
+                                          "'OMDU Mod' simgesi: daha iyi ilerleme, ayrı hesap.\n'OMDU Mod' icon: better progression, separate account."));
             }
             catch (Actions.NeedsElevationException) { Ui(() => Elevate("--auto-install", game)); }
             catch (Exception ex) { Log("HATA / ERROR: " + ex.Message); Ui(() => WinPlatform.Error(ex.Message)); }

@@ -16,9 +16,26 @@ KURULUM
    (Kurulumda "Steam'deki Oyna düğmesi de çalışsın" kutusu işaretliyse
    Steam'deki "Oyna" düğmesi de çalışır.)
 
+   Yanındaki "OMDU Mod" simgesi için aşağıya bakın ("İKİ SİMGE").
+
 4. Kaldırmak için: Başlat menüsü > OMDU > "OMDU Kurulum - Kaldır" >
    "Kaldır ve orijinalleri geri yükle". Değiştirilen oyun dosyaları
    birebir eski haline döner.
+
+İKİ SİMGE: "OMDU" VE "OMDU Mod"
+- "OMDU": oyunun orijinal hali, orijinal hesabınız.
+- "OMDU Mod": geliştirilmiş ilerleme sistemi. Hesabınızın AYRI bir kopyasıyla oynarsınız.
+  Mod modu orijinal hesabınızı hiçbir zaman değiştirmez; "OMDU" simgesiyle
+  açtığınızda her şey bıraktığınız gibidir. Mod modunda kazandıklarınız da
+  orijinal hesaba geçmez.
+- Mod değiştirmek için önce oyunu kapatın, sonra diğer simgeye tıklayın. Oyun açıkken
+  tıklarsanız hiçbir şey değişmez, sadece bir uyarı çıkar.
+- Steam'deki "Oyna" düğmesi en son hangi simgeyi kullandıysanız o modda açar.
+- Arkadaşla oynarken EV SAHİBİNİN tıkladığı simge ikiniz için de geçerlidir.
+  Arkadaşın bilgisayarında sadece "OMDU" simgesi olur, bu normaldir. İki bilgisayarda da
+  AYNI OMDU-Kurulum.zip kurulu olmalıdır.
+- Ayar dosyası: %LOCALAPPDATA%\OMDU-Server\progress-mod.json, mod hesapları: aynı
+  klasörde accounts-mod. "Onar / Güncelle" ikisine de dokunmaz.
 
 SORUN OLURSA
 - Oyun dosyalarını her zaman Steam ile de onarabilirsiniz: Kütüphane > oyuna sağ tık >
@@ -82,7 +99,7 @@ En kolay ve önerilen yol: Radmin VPN (ücretsiz, üyelik istemez, modem ayarı 
    (Kendi tek kişilik sunucunuza dönmek isterseniz: OMDU-Kurulum.exe > "Kur".)
 
 --- D) HER OYUNDA: birlikte oynamak ---
-1. Önce EV SAHİBİ "OMDU" simgesiyle oyunu açar ve giriş yapar.
+1. Önce EV SAHİBİ "OMDU" (veya mod modu için "OMDU Mod") simgesiyle oyunu açar ve giriş yapar.
 2. Sonra ARKADAŞ "OMDU" simgesiyle oyunu açar. İlk girişte bir oyuncu adı ister;
    ev sahibininkinden farklı bir ad seçin.
 3. Arkadaş ekleme (sadece ilk sefer): Arkadaş, sağdaki arkadaşlar panelinde
@@ -135,7 +152,10 @@ Sadece oyun sürümü 11118 desteklenir; başka sürümde kurulum hiçbir şeyi 
 -- English, short --
 1) Extract the zip, run OMDU-Kurulum.exe (SmartScreen: More info > Run anyway).
 2) Check the game folder, click "Kur / Install".
-3) With Steam running, double-click the "OMDU" desktop icon.
+3) With Steam running, double-click the "OMDU" desktop icon (original game) or "OMDU Mod"
+   (better progression on a separate copy of your account; the original account is never
+   changed). Close the game before switching. Steam's Play button uses the last mode chosen.
+   In co-op the host's icon decides for both; both PCs need the same OMDU-Kurulum.zip.
 4) Uninstall: Start menu > OMDU > "OMDU Kurulum - Kaldır" restores the original files exactly.
 5) Playing with a friend (recommended: Radmin VPN, free, no router setup):
    both install Radmin VPN; the host creates a network, the friend joins it.

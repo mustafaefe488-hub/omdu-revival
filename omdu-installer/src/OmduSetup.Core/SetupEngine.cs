@@ -40,6 +40,7 @@ public sealed class UninstallResult
 
 // All file work of the installer. No Windows APIs here so it is unit-tested on Linux.
 // Layout of InstallDir: OmduServer.exe, server_key.xml, match-config.json, accounts\, social.json, account-backups\, server.log,
+//                       progress-mod.json and accounts-mod\ (mod mode, see ProgressMod),
 //                       backup\manifest.json, backup\files\<relative game path>, friend.json ("join a friend" mode)
 public static class SetupEngine
 {
@@ -52,14 +53,17 @@ public static class SetupEngine
     {
         "accounts", "account-backups", "social.json", "social.json.bak", ServerKey.FileName, MatchConfigName, "match-templates.json",
         "community_events.json", "community_progress.json", "community_progress.json.bak", "scene_content.json", "cdn",
+        ProgressMod.AccountsDirName, ProgressMod.FileName, ProgressMod.DamagedFileName,
     };
 
-    // Number of player accounts in an install folder (for the uninstall question).
-    public static int CountAccounts(string installDir)
+    // Number of player accounts in an install folder, original and mod mode (for the uninstall question).
+    public static int CountAccounts(string installDir) => CountAccountsIn(installDir, "accounts") + CountAccountsIn(installDir, ProgressMod.AccountsDirName);
+
+    private static int CountAccountsIn(string installDir, string folder)
     {
         try
         {
-            string dir = Path.Combine(installDir, "accounts");
+            string dir = Path.Combine(installDir, folder);
             return Directory.Exists(dir) ? Directory.GetFiles(dir, "*.json").Count(f => Path.GetExtension(f).Equals(".json", StringComparison.OrdinalIgnoreCase)) : 0;
         }
         catch { return 0; }

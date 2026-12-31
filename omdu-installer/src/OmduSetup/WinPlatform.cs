@@ -39,6 +39,7 @@ public static class WinPlatform
     public static string SelfExe => Environment.ProcessPath!;
     public static bool RunningInstalledCopy => string.Equals(Path.GetFullPath(SelfExe), Path.GetFullPath(InstalledExe), StringComparison.OrdinalIgnoreCase);
     public static string DesktopShortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "OMDU.lnk");
+    public static string DesktopModShortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "OMDU Mod.lnk");
     public static string StartMenuDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "OMDU");
 
     // ---------------- payload ----------------
@@ -285,6 +286,22 @@ public static class WinPlatform
         catch { }
     }
 
+    // Clean stop before the server is started again in the other mode. It exits with code 0, so whoever watches it (logon
+    // autostart, another tray) lets go. Never kills it: false = it did not stop.
+    public static bool StopServerForModeSwitch()
+    {
+        var servers = ProcessesAt(ServerExe).ToList();
+        if (!AskServerToStop()) return false;
+        foreach (var p in servers) { try { p.WaitForExit(8000); } catch { } }
+        var until = DateTime.UtcNow.AddSeconds(8);
+        do
+        {
+            Thread.Sleep(300);
+            if (Probe() == ServerProbe.Down) return true;
+        } while (DateTime.UtcNow < until);
+        return false;
+    }
+
     // Stops the server and any other OMDU.exe (tray) running from the install folder.
     public static void StopAll(Action<string>? log = null)
     {
@@ -324,6 +341,23 @@ public static class WinPlatform
             return ServerProbe.Down;
         }
     }
+
+    // Mode of the running server: true = mod, false = original (also an older server that has no /omdu/mode: 404),
+    // null = no answer.
+    public static bool? RunningServerIsMod()
+    {
+        try
+        {
+            using var http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
+            using var resp = http.GetAsync($"http://127.0.0.1:{HttpPort}/omdu/mode").GetAwaiter().GetResult();
+            return resp.IsSuccessStatusCode && resp.Content.ReadAsStringAsync().GetAwaiter().GetResult().Trim() == "mod";
+        }
+        catch { return null; }
+    }
+
+    // Logon autostart's process: starts the server when none runs and watches it.
+    public static void StartBackground() =>
+        Process.Start(new ProcessStartInfo(InstalledExe, "--background") { UseShellExecute = false, WorkingDirectory = InstallDir });
 
     // Starts the server hidden. Returns the process, or throws with a readable message.
     public static Process StartServerHidden()
@@ -410,6 +444,12 @@ public static class WinPlatform
         Make(DesktopShortcut, "--play", "Orcs Must Die! Unchained (yerel sunucu / local server)");
         Directory.CreateDirectory(StartMenuDir);
         Make(Path.Combine(StartMenuDir, "OMDU.lnk"), "--play", "Orcs Must Die! Unchained (yerel sunucu / local server)");
+        foreach (string lnk in new[] { DesktopModShortcut, Path.Combine(StartMenuDir, "OMDU Mod.lnk") })
+        {
+            // "Join a friend": the host's PC decides the mode, so no mod shortcut here (and none left from an earlier install).
+            if (FriendLink.Load(InstallDir) == null) Make(lnk, "--play --mod", "Orcs Must Die! Unchained - mod modu, ayrı hesap / mod mode, separate account");
+            else try { File.Delete(lnk); } catch (Exception ex) { log(ex.Message); }
+        }
         Make(Path.Combine(StartMenuDir, "OMDU Kurulum - Kaldır (Setup - Uninstall).lnk"), "", "OMDU Kurulum / Setup", InstalledExe);
         Make(Path.Combine(StartMenuDir, "OMDU Sunucuyu durdur (Stop server).lnk"), "--stop", "OMDU sunucusunu durdur / Stop the OMDU server", InstalledExe);
     }
@@ -417,6 +457,7 @@ public static class WinPlatform
     public static void RemoveShortcuts(Action<string> log)
     {
         try { if (File.Exists(DesktopShortcut)) File.Delete(DesktopShortcut); } catch (Exception ex) { log(ex.Message); }
+        try { if (File.Exists(DesktopModShortcut)) File.Delete(DesktopModShortcut); } catch (Exception ex) { log(ex.Message); }
         try { if (Directory.Exists(StartMenuDir)) Directory.Delete(StartMenuDir, true); } catch (Exception ex) { log(ex.Message); }
     }
 

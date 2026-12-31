@@ -7,6 +7,7 @@ namespace OmduSetup;
 //   (no args)            setup window (install / repair / uninstall)
 //   --uninstall          setup window, uninstall pre-selected (Apps & features entry)
 //   --play               start server hidden + game via Steam, tray icon (desktop shortcut)
+//   --play --mod         the same in mod mode (desktop shortcut "OMDU Mod"); plain --play is the original mode
 //   --background         start server hidden and exit (Windows logon, for Steam's own Play button)
 //   --stop               stop the server
 //   --install            install without the window; options: --game "<folder>" --no-autostart --force-unknown-build
@@ -34,7 +35,7 @@ internal static class Program
 
         try
         {
-            if (Has("--play")) return Launcher.Play();
+            if (Has("--play")) return Launcher.Play(Has("--mod"));
             if (Has("--background")) return Launcher.Background();
             if (Has("--stop")) return Launcher.Stop();
             bool? friends = Has("--allow-friends") ? true : Has("--local-only") ? false : null;

@@ -6,6 +6,7 @@ namespace OmduSetup;
 
 // "OMDU" shortcut (--play): make sure the game is still patched, start the server hidden, start the game through
 // Steam, show a tray icon, and stop the server again when the game is closed (only if this launcher started it).
+// "OMDU Mod" shortcut (--play --mod): the same with the server in mod mode (progress-mod.json, see ProgressMod).
 // --background (Windows logon, when "Steam Play" support is on): start the server hidden and exit.
 public static class Launcher
 {
@@ -46,7 +47,7 @@ public static class Launcher
         return 0;
     }
 
-    public static int Play()
+    public static int Play(bool mod)
     {
         string? root = WinPlatform.InstalledGameRoot();
         var friend = FriendLink.Load(WinPlatform.InstallDir);
@@ -74,15 +75,52 @@ public static class Launcher
             return Fail("Oyun klasörü bulunamadı / Game folder not found: " + root);
         }
 
+        string? modeError = SelectMode(mod, out bool switched);
+        if (modeError != null) return Fail(modeError);
         var (ok, started, error) = WinPlatform.EnsureServer();
         if (!ok) return Fail(error!);
+        // The switch ended the logon autostart's server and its watch: give it back when this launcher is done, or
+        // Steam's own "Play" button would find no server until the next logon.
+        bool giveBack = switched && Settings.Load().Autostart;
 
         try { WinPlatform.LaunchGame(root); }
-        catch (Exception ex) { if (started != null) WinPlatform.StopServer(started); return Fail(ex.Message); }
+        catch (Exception ex)
+        {
+            if (started != null)
+            {
+                WinPlatform.StopServer(started);
+                if (giveBack) try { WinPlatform.StartBackground(); } catch { }
+            }
+            return Fail(ex.Message);
+        }
 
         if (started == null) return 0; // someone else (autostart / another launcher) owns the server
-        Application.Run(new TrayContext(started, root));
+        Application.Run(new TrayContext(started, root, WinPlatform.RunningServerIsMod() ?? mod, giveBack));
         return 0;
+    }
+
+    // Writes the mode for the next server start and stops a server that runs in the other mode (EnsureServer then starts
+    // it again). Never while the game is open: its menu or match belongs to the account of the current mode.
+    // Returns an error text, or null.
+    private static string? SelectMode(bool mod, out bool switched)
+    {
+        switched = false;
+        bool online = WinPlatform.Probe() == WinPlatform.ServerProbe.Online;
+        bool? now = online ? WinPlatform.RunningServerIsMod() : ProgressMod.IsEnabled(WinPlatform.InstallDir);
+        if (now != mod && WinPlatform.GameRunning())
+            return "Oyun şu anda diğer modda açık. Önce oyunu kapatın, sonra bu simgeye tekrar tıklayın. / " +
+                   "The game is open in the other mode. Close the game first, then click this icon again.";
+        // Written before the stop: whoever starts the next server, it is in the wanted mode.
+        try { ProgressMod.SetEnabled(WinPlatform.InstallDir, mod); }
+        catch (Exception ex)
+        {
+            return "Oyun modu ayarlanamadı / Could not set the game mode (" + ProgressMod.FileName + "): " + ex.Message;
+        }
+        if (!online || now == mod) return null;
+        switched = true;
+        return WinPlatform.StopServerForModeSwitch() ? null
+            : "Çalışan sunucu durdurulamadı, mod değiştirilemedi. Başlat menüsü > OMDU > 'OMDU Sunucuyu durdur' deyip tekrar deneyin. / " +
+              "The running server did not stop, so the mode was not changed. Use Start menu > OMDU > 'Stop server' and try again.";
     }
 
     // "Join a friend" install: no local server. Re-patch if Steam reset the files, check the friend's server, start the game.
@@ -147,9 +185,12 @@ public static class Launcher
         private bool _seenGame;
         private int _goneTicks;
         private bool _warnedCrash;
+        private readonly bool _giveBack;
 
-        public TrayContext(Process server, string root)
+        // giveBack: start the logon autostart's server again when the game is closed.
+        public TrayContext(Process server, string root, bool mod, bool giveBack)
         {
+            _giveBack = giveBack;
             _server = server;
             _root = root;
             Icon icon = SystemIcons.Application;
@@ -168,12 +209,12 @@ public static class Launcher
             _icon = new NotifyIcon
             {
                 Icon = icon,
-                Text = "OMDU sunucusu çalışıyor / server running",
+                Text = mod ? "OMDU Mod sunucusu çalışıyor / mod server running" : "OMDU sunucusu çalışıyor / server running",
                 ContextMenuStrip = menu,
                 Visible = true,
             };
             _icon.DoubleClick += (_, _) => OpenLog();
-            _icon.ShowBalloonTip(4000, "OMDU", "Sunucu çalışıyor, oyun Steam ile açılıyor. / Server running, starting the game through Steam.", ToolTipIcon.Info);
+            _icon.ShowBalloonTip(4000, mod ? "OMDU Mod" : "OMDU", "Sunucu çalışıyor, oyun Steam ile açılıyor. / Server running, starting the game through Steam.", ToolTipIcon.Info);
             _timer = new System.Windows.Forms.Timer { Interval = 5000 };
             _timer.Tick += (_, _) => Tick();
             _timer.Start();
@@ -185,14 +226,23 @@ public static class Launcher
             if (game) { _seenGame = true; _goneTicks = 0; }
             else if (_seenGame) _goneTicks++;
 
-            if (_server.HasExited && !_warnedCrash)
+            if (_server.HasExited && _server.ExitCode == 0)
+            {
+                // Stopped on purpose, not by this tray: the other shortcut switched the mode and has its own tray.
+                if (WinPlatform.Probe() == WinPlatform.ServerProbe.Online) { Quit(); return; }
+            }
+            else if (_server.HasExited && !_warnedCrash)
             {
                 _warnedCrash = true;
                 _icon.ShowBalloonTip(6000, "OMDU", "Sunucu kapandı. Sağ tık > Sunucuyu yeniden başlat / The server stopped. Right-click > Restart server.", ToolTipIcon.Warning);
             }
             // Game closed for ~15 s, or never showed up within 10 minutes (Steam login/update can be slow).
             if ((_seenGame && _goneTicks >= 3) || (!_seenGame && DateTime.UtcNow - _startedAt > TimeSpan.FromMinutes(10)))
+            {
+                bool giveBack = _giveBack && !(_server.HasExited && _server.ExitCode == 0);   // 0: another launcher took over
                 Quit();
+                if (giveBack) try { WinPlatform.StartBackground(); } catch { }
+            }
         }
 
         private void Restart()

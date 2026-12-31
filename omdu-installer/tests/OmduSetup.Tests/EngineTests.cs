@@ -98,6 +98,8 @@ public class EngineTests
             ["social.json.bak"] = "{}",
             ["account-backups/2026-12-14_101500/accounts/76561190000000001.json"] = "{\"Level\":40}",
             ["community_events.json"] = "[]",
+            ["accounts-mod/76561190000000001.json"] = "{\"Level\":60}",
+            ["progress-mod.json"] = "{\"Enabled\":true,\"XpFactor\":2}",
         };
         foreach (var (rel, text) in data)
         {
@@ -114,7 +116,7 @@ public class EngineTests
         AssertKept();
         SetupEngine.Install(Opts(game, inst));   // "Onar / Güncelle"
         AssertKept();
-        Assert.Equal(1, SetupEngine.CountAccounts(inst));
+        Assert.Equal(2, SetupEngine.CountAccounts(inst));
 
         Assert.True(SetupEngine.Uninstall(inst, _ => { }).Ok);
         SetupEngine.RemoveInstallFiles(inst, keepData: true, skipFile: null, _ => { });

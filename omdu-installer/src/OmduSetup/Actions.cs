@@ -58,7 +58,7 @@ public static class Actions
         {
             try
             {
-                Process.Start(new ProcessStartInfo(WinPlatform.InstalledExe, "--background") { UseShellExecute = false, WorkingDirectory = WinPlatform.InstallDir });
+                WinPlatform.StartBackground();
                 log("Sunucu arka planda başlatıldı / Server started in the background");
             }
             catch (Exception ex) { log(ex.Message); }
@@ -72,6 +72,7 @@ public static class Actions
         }
         else if (allowFriends == false) WinPlatform.RemoveFirewall(log);
         log("KURULUM TAMAM / SETUP COMPLETE. Masaüstündeki 'OMDU' simgesiyle oynayın / Play with the 'OMDU' desktop icon.");
+        log("'OMDU Mod' simgesi: daha iyi ilerleme, ayrı hesap / 'OMDU Mod' icon: better progression, separate account");
     }
 
     // Tells the host which address to give a friend.
