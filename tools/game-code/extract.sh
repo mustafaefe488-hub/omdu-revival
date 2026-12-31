@@ -42,5 +42,10 @@ done < "$HERE/clientsrc-manifest.txt"
 # ILSpy writes CRLF on Windows; the patch expects LF.
 find "$ROOT/omdu-server/Protocol" "$ROOT/omdu-tests/ClientSrc" -name '*.cs' -exec sed -i 's/\r$//' {} +
 
+# An install our installer already patched carries the server's own public key instead of the game's. Put the game's key
+# back in the decompiled test client (it is in the patch's context), so the patch applies to patched installs too.
+KEY="$(sed -n 's/^-.*<Modulus>\([^<]*\)<.*/\1/p' "$HERE/local-changes.patch" | head -1)"
+[ -z "$KEY" ] || sed -i "s|<Modulus>[^<]*<|<Modulus>$KEY<|" "$ROOT/omdu-tests/ClientSrc/RDBSocket.cs"
+
 (cd "$ROOT" && git apply -p1 "$HERE/local-changes.patch")
 echo "done: $(ls "$ROOT/omdu-server/Protocol" | wc -l) protocol files, $(find "$ROOT/omdu-tests/ClientSrc" -name '*.cs' | wc -l) test client files"
