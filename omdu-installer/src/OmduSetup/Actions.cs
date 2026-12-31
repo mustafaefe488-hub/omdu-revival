@@ -139,6 +139,18 @@ public static class Actions
     {
         JoinWarnings.Clear();
         var info = HostInfo.Fetch(host);
+        int gamePort = info != null && info.GamePort > 0 ? info.GamePort : 2302;
+        string hostName = HostInfo.HostOnly(host);
+        if (HostInfo.TcpReachable(hostName, gamePort))
+            log($"Bağlantı testi tamam: {hostName}:{gamePort} (TCP) açık / Connection test OK: {hostName}:{gamePort} (TCP) is reachable");
+        else
+        {
+            string w = $"Arkadaşınızın sunucusuna ({hostName}:{gamePort} TCP) bağlanılamadı: menü giriş yapamaz. Ev sahibi OMDU-Kurulum.exe'de " +
+                       "'Arkadaşlarım bağlanabilsin' işaretliyken 'Onar / Güncelle' desin ve izin sorusuna 'Evet' desin; ikiniz de Radmin VPN'de yeşil olun. / " +
+                       $"Could not reach the host's server ({hostName}:{gamePort} TCP), the menu cannot log in. The host should tick 'Friends may connect', " +
+                       "click Repair and accept the prompt; both must be online in the VPN.";
+            JoinWarnings.Add(w); log("UYARI / WARNING: " + w);
+        }
         if (info == null) { log("Not: arkadaşınızın sunucusu sürüm bilgisi vermedi (eski sürüm?) / Note: the friend's server sent no version info (older setup?)"); return; }
         var hook = hooks.FirstOrDefault(h => h.name.Equals(HostInfo.HookFileName, StringComparison.OrdinalIgnoreCase));
         string? myHook = hook.data != null ? Hashing.Sha256(hook.data) : null;

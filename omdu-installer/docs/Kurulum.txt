@@ -70,11 +70,15 @@ En kolay ve önerilen yol: Radmin VPN (ücretsiz, üyelik istemez, modem ayarı 
 1. Ev sahibinin bilgisayarında OMDU AÇIK olsun (masaüstündeki "OMDU" simgesiyle).
 2. Siz OMDU-Kurulum.exe'yi açın ve "Arkadaşa bağlan / Join a friend" düğmesine basın.
 3. Ev sahibinin [VPN] IP'sini yazın (ör. 26.12.34.56) ve "Bağlan" deyin.
-4. "Hazır!" mesajını bekleyin. Mesajda "DİKKAT" yazıyorsa okuyun:
+4. "Hazır!" mesajını bekleyin. Kurulum ev sahibinin sunucusuna bağlanmayı da dener;
+   "bağlanılamadı" derse ev sahibi B) adımını (izin sorusuna "Evet") tekrar yapsın ve
+   ikiniz de Radmin VPN'de yeşil olun. Mesajda "DİKKAT" yazıyorsa okuyun:
    - "SpitfireGame.exe farklı": ikiniz de Steam'de oyuna sağ tık > Özellikler >
      Yüklü Dosyalar > "Oyun dosyalarının bütünlüğünü doğrula" yapın, sonra bu adımı tekrarlayın.
    - "eklenti (hook) farklı": ikiniz de aynı OMDU-Kurulum.zip ile tekrar kurun.
 5. Bu bilgisayarda sunucu çalışmaz; sizin menünüz ev sahibinin sunucusunu kullanır.
+   Arkadaşın hesabı ve ilerlemesi ev sahibinin bilgisayarında saklanır
+   (%LOCALAPPDATA%\OMDU-Server\accounts). Ev sahibi OMDU'yu kaldırırsa verileri saklama sorusuna "Evet" desin.
    (Kendi tek kişilik sunucunuza dönmek isterseniz: OMDU-Kurulum.exe > "Kur".)
 
 --- D) HER OYUNDA: birlikte oynamak ---

@@ -113,6 +113,25 @@ public sealed class HostInfo
         catch { return null; }
     }
 
+    // Can this PC open a TCP connection to the host's port? (The menu's game server is TCP; a firewall on the host or a
+    // VPN that is not connected shows up here before the friend ever starts the game.)
+    public static bool TcpReachable(string host, int port, TimeSpan? timeout = null)
+    {
+        try
+        {
+            using var c = new System.Net.Sockets.TcpClient();
+            return c.ConnectAsync(host, port).Wait(timeout ?? TimeSpan.FromSeconds(5)) && c.Connected;
+        }
+        catch { return false; }
+    }
+
+    // Host part of "host" or "host:port".
+    public static string HostOnly(string hostPort)
+    {
+        int i = hostPort.LastIndexOf(':');
+        return i > 0 && !hostPort.Contains(']') && hostPort.IndexOf(':') == i ? hostPort[..i] : hostPort;
+    }
+
     public static HostInfo? Parse(string json)
     {
         try { return JsonSerializer.Deserialize<HostInfo>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }); }

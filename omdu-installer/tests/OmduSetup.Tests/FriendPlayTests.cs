@@ -51,4 +51,17 @@ public class FriendPlayTests
         // Host has no hook but we ship one: the host cannot run a listen server.
         Assert.Single(new HostInfo { Protocol = KnownBuild.ProtocolVersion, GameExe = "11" }.Differences("bb", "11"));
     }
+    [Fact]
+    public void JoinConnectionTestFindsAnOpenAndAClosedPort()
+    {
+        Assert.Equal("26.12.34.56", HostInfo.HostOnly("26.12.34.56:8080"));
+        Assert.Equal("26.12.34.56", HostInfo.HostOnly("26.12.34.56"));
+        var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        l.Start();
+        int open = ((System.Net.IPEndPoint)l.LocalEndpoint).Port;
+        try { Assert.True(HostInfo.TcpReachable("127.0.0.1", open)); }
+        finally { l.Stop(); }
+        Assert.False(HostInfo.TcpReachable("127.0.0.1", open, TimeSpan.FromSeconds(2)));
+    }
+
 }
