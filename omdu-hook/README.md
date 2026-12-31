@@ -104,6 +104,16 @@ it into the URL handed to `InitListen`.
    `PreBeginPlay` was never seen it links late (waves then use the survival blocks). Results: host team is 1 in every
    Sabotage world.
 
+8. **Wave callout after the last wave** (listen host only, `src/waves.cpp`). When the last wave is cleared,
+   `LaunchAssembledWave` does `WaveCount++` and fires the local `WaveCount` event *before* `ForceWinGame` ends the
+   game in the same tick. The native event runs `GiveSurvivalWaveNotification` (rva 0xe9d3b0, GRI vtable +0xA48),
+   whose script plays the top-centre "Wave N" callout unless `CurGameState` is past InGame. Live clients received
+   `WaveCount` and `CurGameState = ShuttingDown` together and never showed it; the host showed "Wave 7" after wave 6.
+   The hook detours that native and skips it only when `WaveCount > GameEndingWave > 0`, no tutorial, no sudden death
+   and `CurGameState == InGame` (log: `waves: 'Wave N' callout NOT shown`). The same module logs a
+   `breakables:` snapshot at match start and game over (RobotPhysicsQuality, `RFXManager.CurrentState`, physics
+   object manager lists, RKActor / FracturedStaticMeshActor counts) for the "props do not break" report.
+
 ## Verified addresses (staged exe, `tools/verify_sigs.py` re-checks any exe)
 
 | What | RVA | Found by |
@@ -118,6 +128,7 @@ it into the URL handed to `InitListen`.
 | GObjObjects | 0x2664cd0 | runtime: the .data TArray whose entries carry their own index |
 | ASpitfireGameInfo::IsPlayerGuidValid(const FString&) | 0xf216c0 | native table entry `ASpitfireGameInfoexecIsPlayerGuidValid` (0x10a9720), then the first `mov rcx,rsi; call` |
 | UObject::ProcessEvent | 0x9afc0 | `4D 8B E8 48 8B FA 4C 8B E1 F7 82 ?? ?? 00 00 02 04 00 00`, function start from .pdata |
+| URGameReplicationInfo::GiveSurvivalWaveNotification | 0xe9d3b0 | `48 83 EC 28 F7 81 20 07 00 00 00 40 00 00 0F 84 ...` (unique), checked at runtime to be GRI vtable slot 0xA48 |
 | UObject::ProcessInternal | 0x91300 | `48 8B 52 14 8B B2 ?? ?? 00 00 83 E6 20 48 8B 01`, function start from .pdata |
 
 The object layout (UObject 0x60, Outer 0x40, Name 0x48, Class 0x50, UField::Next 0x60, UStruct Super 0x78 /

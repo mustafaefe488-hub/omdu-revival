@@ -19,7 +19,26 @@
 // gets the same local event a standalone game gets. A dedicated server (no local player) keeps the original code.
 // Check: after PreMatch.BeginState the wave setup is logged next to the server's expected final wave; if the game
 // left GameEndingWave at its class default, the server's value is applied through the same native setter.
+//
+// "Wave N+1" callout after the last wave (host only, intermittent).
+// When the last wave is cleared, ROnslaught.ShouldStartNextWave lets the next wave assemble at once and
+// RGameReplicationInfo.LaunchAssembledWave (script) runs, in this order, in ONE server tick:
+//   WaveCount++ (e.g. 6 -> 7); RunReplicatedEvent('WaveCount'); ... WaveCount > GameEndingWave -> ForceWinGame
+//   -> GameOverManGameOver -> GameEnded -> RGameState GotoState('ShuttingDown') -> GRI.SetGameState(3) (CurGameState)
+// The local 'WaveCount' event goes to the native URGameReplicationInfo::ReplicatedEvent (rva 0xebfa21): WaveCount !=
+// LastReplicatedWaveCount and SurvivalMode -> vtable +0xA48 = URGameReplicationInfo::GiveSurvivalWaveNotification
+// (rva 0xe9d3b0), which runs RPlayerController.GiveSurvivalWaveNotification for each local player. That script plays
+// the top-centre "Wave <WaveCount>" callout (type 19) unless CurGameState > SGS_InGame (inPostgame) or sudden death.
+// Live, every player was a network client: WaveCount=7 and CurGameState=3 arrive in the same bunch, the properties
+// are applied before the repnotify runs, so inPostgame is already true and no callout plays. On our listen host the
+// local event runs synchronously BEFORE ForceWinGame, CurGameState is still InGame, and "Wave 7" pops up while the
+// victory sequence starts (whether it is noticed depends on the callout queue / victory camera: "sometimes").
+// (The score bar itself cannot show 7/6: spitfire_score.swf Scoreboard.GetWaveCountText shows min(current, final).)
+// Fix: detour GiveSurvivalWaveNotification on the listen host; when WaveCount > GameEndingWave > 0 (no tutorial, no
+// sudden death: exactly LaunchAssembledWave's game-over condition) and CurGameState is still InGame, skip it, which is
+// what a live client saw. Every other wave callout is passed through unchanged.
 #include "common.h"
+#include "MinHook.h"
 #include <cstring>
 
 namespace
@@ -50,6 +69,8 @@ NativePatch s_patches[] = {
 NativePatch& SetGameEndingWavePatch() { return s_patches[0]; }
 
 void* s_fnPreMatchBegin = nullptr;
+void* s_fnInGameBegin = nullptr;
+void* s_fnGameOver = nullptr;
 
 void* GriClass()
 {
@@ -214,6 +235,191 @@ void OnPreMatchDone(void* gameState)
     Log("waves: GameEndingWave now %d%s", IntProp(gri, "GameEndingWave", -999),
         p.applied || netMode != 2 ? "" : " (host HUD not notified: patch not applied)");
 }
+
+// ---------------------------------------------------------------- end-of-game wave callout (see header)
+using FnGriVoid = void(__fastcall*)(void* gri);
+FnGriVoid oGiveSurvivalWaveNotification = nullptr;
+uint8_t* s_giveFn = nullptr;
+int s_boolMask = -1;   // offset of UBoolProperty::BitMask (learned from two GRI bools with known bits)
+int s_lastCalloutWave = -1;
+
+// SurvivalMode = bit 0x4000 and KeystoneMode = bit 0x8000 of the GRI dword at +0x720 (the natives test them directly:
+// rva 0xebfa7e, SetKeystoneMode above), so the property whose dword holds 0x4000 / 0x8000 is UBoolProperty::BitMask.
+bool LearnBoolMask(void* griClass)
+{
+    if (s_boolMask > 0) return true;
+    void* sp = FindProperty(griClass, "SurvivalMode");
+    void* kp = FindProperty(griClass, "KeystoneMode");
+    if (!sp || !kp || Rd<int32_t>(sp, UE::PropOffset) != 0x720 || Rd<int32_t>(kp, UE::PropOffset) != 0x720) return false;
+    for (int o = 0x90; o < 0x100; o += 4)
+        if (SafeRd<uint32_t>(sp, o, 0) == 0x4000 && SafeRd<uint32_t>(kp, o, 0) == 0x8000) { s_boolMask = o; break; }
+    return s_boolMask > 0;
+}
+
+int BoolProp(void* obj, const char* name)   // 1/0, -1 unknown
+{
+    if (!obj || s_boolMask <= 0) return -1;
+    void* p = FindProperty(Rd<void*>(obj, UE::ObjClass), name);
+    if (!p || ClassNameOf(p) != "BoolProperty") return -1;
+    uint32_t mask = SafeRd<uint32_t>(p, s_boolMask, 0);
+    int off = Rd<int32_t>(p, UE::PropOffset);
+    if (!mask || (mask & (mask - 1)) || off <= 0 || off > 0x10000) return -1;
+    return (SafeRd<uint32_t>(obj, off, 0) & mask) ? 1 : 0;
+}
+
+int ByteProp(void* obj, const char* name, int def)
+{
+    if (!obj) return def;
+    void* p = FindProperty(Rd<void*>(obj, UE::ObjClass), name);
+    if (!p || ClassNameOf(p) != "ByteProperty") return def;
+    int off = Rd<int32_t>(p, UE::PropOffset);
+    return off > 0 && off < 0x10000 ? SafeRd<uint8_t>(obj, off, (uint8_t)def) : def;
+}
+
+// True when this callout is the one LaunchAssembledWave triggers right before it ends the game.
+bool IsGameOverCallout(void* gri)
+{
+    int wave = IntProp(gri, "WaveCount", -1);
+    int last = IntProp(gri, "GameEndingWave", -1);
+    int state = ByteProp(gri, "CurGameState", -1);
+    int sudden = BoolProp(gri, "mSuddenDeath");
+    int tutorial = BoolProp(gri, "TutorialMode");
+    bool suppress = last > 0 && wave > last && state == 2 /*SGS_InGame*/ && sudden == 0 && tutorial == 0;
+    if (suppress)
+        Log("waves: 'Wave %d' callout NOT shown: WaveCount %d > GameEndingWave %d, the game ends in this tick "
+            "(CurGameState %d -> ShuttingDown); live clients got both together and showed no callout", wave, wave, last, state);
+    else if (wave != s_lastCalloutWave)
+        Log("waves: wave callout for WaveCount %d (GameEndingWave %d, CurGameState %d, sudden death %d, tutorial %d) passed through",
+            wave, last, state, sudden, tutorial);
+    s_lastCalloutWave = wave;
+    return suppress;
+}
+
+void __fastcall HkGiveSurvivalWaveNotification(void* gri)
+{
+    Unguard top;   // entered from game code
+    bool skip = false;
+    Guard("waves: wave callout check", [&] { skip = IsGameOverCallout(gri); });
+    if (skip) return;
+    oGiveSurvivalWaveNotification(gri);
+}
+
+// push/sub rsp,28h; test dword [rcx+720h],4000h (SurvivalMode); je; mov rax,[GEngine]; ... movsxd r12,[rax+6F0h] (GamePlayers.Num)
+const char* kGiveSurvivalWaveNotificationSig =
+    "48 83 EC 28 F7 81 20 07 00 00 00 40 00 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 89 6C 24 38 48 89 7C 24 48 33 ED "
+    "4C 89 64 24 20 4C 63 A0 F0 06 00 00";
+
+void InstallCalloutHook(void* griClass)
+{
+    const char* name = "URGameReplicationInfo::GiveSurvivalWaveNotification";
+    if (!LearnBoolMask(griClass)) { Log("waves: %s: UBoolProperty::BitMask not learned; end-of-game callout left as shipped", name); return; }
+    s_giveFn = FindUniquePattern(name, kGiveSurvivalWaveNotificationSig);
+    if (!s_giveFn) { Log("waves: %s: signature not found; end-of-game 'Wave N+1' callout left as shipped", name); return; }
+    // The virtual the 'WaveCount' event calls must be this function: GRI default object's vtable +0xA48.
+    void* cdo = FindObjectByPath("RGameReplicationInfo", "Default__RGameReplicationInfo");
+    int slot = cdo ? VtableSlotOf(cdo, s_giveFn) : -1;
+    if (slot != 0xA48)
+    {
+        Log("waves: %s at rva %#x is at GRI vtable slot %#x (want 0xa48); not hooked", name, Rva(s_giveFn), slot);
+        return;
+    }
+    MH_STATUS st = MH_CreateHook(s_giveFn, (void*)HkGiveSurvivalWaveNotification, (void**)&oGiveSurvivalWaveNotification);
+    if (st == MH_OK) st = MH_EnableHook(s_giveFn);
+    Log("waves: hook %s at rva %#x (vtable +0xa48): %s; the callout of the wave after the last one is skipped on this host",
+        name, Rva(s_giveFn), MH_StatusToString(st));
+}
+
+// ---------------------------------------------------------------- breakable props: diagnostics only
+// Walking into pots/crates broke them live. Path found in the exe (no NetMode test on it):
+//   URPhysicsObjectsManager tick (rva 0xeb5570, reached through RFXManager::Tick 0xfeaaa0 once RFXManager.CurrentState
+//   (+0x274) is 2) -> rva 0xeb1480: sphere check (r=256, flags 4) at the LOCAL player's RPawnPlayer location
+//   -> hit processing rva 0xeb0c60: RKActor -> 0xec5e40 (NumHitsToDestroy--, Soft: destroy), FracturedStaticMeshActor
+//   -> break. RKActors are destroyed at PostBeginPlay only on NM_DedicatedServer (rva 0xec8c94) and kept only when
+//   the system setting RobotPhysicsQuality > 1 (rva 0xec5da6). This snapshot shows which of these holds on the host.
+struct ClassSet { void* rk = nullptr; void* fsma = nullptr; };
+
+bool ClassIsA(void* cls, void* target)
+{
+    for (int i = 0; cls && i < 32; i++, cls = SafeRd<void*>(cls, UE::StructSuper, nullptr))
+        if (cls == target) return true;
+    return false;
+}
+
+int* RobotPhysicsQualityPtr()
+{
+    static int* s_ptr = (int*)-1;
+    if (s_ptr != (int*)-1) return s_ptr;
+    s_ptr = nullptr;
+    // FSystemSettings table in .data: { const wchar_t* name; int* value; ... }
+    uint8_t* str = FindWideString(L"RobotPhysicsQuality");
+    if (!str || !gExe.data) return nullptr;
+    for (uint8_t* p = gExe.data; p + 16 <= gExe.data + gExe.dataSize; p += 8)
+        if (Rd<uint8_t*>(p, 0) == str)
+        {
+            uint8_t* v = Rd<uint8_t*>(p, 8);
+            if (v >= gExe.data && v + 4 <= gExe.data + gExe.dataSize) s_ptr = (int*)v;
+            break;
+        }
+    return s_ptr;
+}
+
+int ArrayNum(void* obj, const char* name)
+{
+    if (!obj) return -1;
+    void* p = FindProperty(Rd<void*>(obj, UE::ObjClass), name);
+    if (!p || ClassNameOf(p) != "ArrayProperty") return -1;
+    int off = Rd<int32_t>(p, UE::PropOffset);
+    return off > 0 && off < 0x10000 ? SafeRd<int32_t>(obj, off + 8, -1) : -1;
+}
+
+void BreakablesSnapshot(const char* when)
+{
+    int* q = RobotPhysicsQualityPtr();
+    int quality = q ? SafeRd<int32_t>(q, 0, -999) : -999;
+    void* wi = WorldInfoNow();
+    void* fx = ObjectProp(wi, "FXManager");
+    int fxState = ByteProp(fx, "CurrentState", -1);   // RFXManager.CurrentState: 2 = managers ticking (RFXManager::Tick 0xfeaaa0)
+    void* phys = nullptr;
+    if (fx)
+    {
+        void* p = FindProperty(Rd<void*>(fx, UE::ObjClass), "FXManagersList");
+        int off = p ? Rd<int32_t>(p, UE::PropOffset) : -1;
+        if (off > 0 && off < 0x10000)
+        {
+            void** data = SafeRd<void**>(fx, off, nullptr);
+            int n = SafeRd<int32_t>(fx, off + 8, 0);
+            for (int i = 0; data && i < n && i < 32; i++)
+            {
+                void* m = SafeRd<void*>(data, i * 8, nullptr);
+                if (IsLiveObject(m) && ClassNameOf(m) == "RPhysicsObjectsManager") { phys = m; break; }
+            }
+        }
+    }
+    ClassSet c;
+    c.rk = FindObjectByPath("Class", "RKActor");
+    c.fsma = FindObjectByPath("Class", "FracturedStaticMeshActor");
+    int rk = 0, rkHidden = 0, rkSoft = 0, fs = 0, fsHidden = 0;
+    int n = GObjectCount();
+    for (int i = 0; i < n; i++)
+    {
+        void* o = GObjectAt(i);
+        if (!o) continue;
+        void* cls = SafeRd<void*>(o, UE::ObjClass, nullptr);
+        bool isRk = c.rk && ClassIsA(cls, c.rk), isFs = c.fsma && ClassIsA(cls, c.fsma);
+        if (!isRk && !isFs) continue;
+        if (NameOf(o).rfind("Default__", 0) == 0) continue;
+        bool gone = BoolProp(o, "bDeleteMe") == 1 || BoolProp(o, "bHidden") == 1;
+        if (isRk) { rk++; rkHidden += gone; rkSoft += ByteProp(o, "MyRKActorType", -1) == 0; }
+        else { fs++; fsHidden += gone; }
+    }
+    Log("breakables: %s: RobotPhysicsQuality %d%s, WorldInfo.FXManager %s (load state %d%s), RPhysicsObjectsManager %s "
+        "(pushable %d, cloth %d, delayed traces %d); RKActor %d (soft %d, broken/hidden %d), FracturedStaticMeshActor %d (hidden %d)",
+        when, quality, quality == -999 ? " (not found)" : quality <= 1 ? " (<=1: RKActors are removed, no prop physics)" : "",
+        fx ? ClassNameOf(fx).c_str() : "none", fxState,
+        fxState == 2 ? " FX_Ticking" : fxState == 0 ? " FX_WaitingForLevelsToLoad: managers NOT ticking" : fxState == 1 ? " FX_Initializing" : "",
+        phys ? "found" : "none", ArrayNum(phys, "PushableActorList"), ArrayNum(phys, "ClothActorList"), ArrayNum(phys, "DelayedTraces"),
+        rk, rkSoft, rkHidden, fs, fsHidden);
+}
 } // namespace
 
 void WavesPatchNatives(uint8_t netMode)
@@ -223,19 +429,32 @@ void WavesPatchNatives(uint8_t netMode)
     if (!cls) { Log("waves: class RGameReplicationInfo not found; natives not patched"); return; }
     for (auto& p : s_patches)
         Guard(p.name, [&] { ApplyPatch(p, cls); });
+    Guard("waves: end-of-game callout hook", [&] { InstallCalloutHook(cls); });
 }
 
 void WavesInstall()
 {
     Guard("waves: find PreMatch.BeginState", [] { s_fnPreMatchBegin = FindObjectByPath("Function", "RGameState.PreMatch.BeginState"); });
-    Log("waves: watching RGameState.PreMatch.BeginState (%p)", s_fnPreMatchBegin);
+    Guard("waves: find InGame.BeginState / GameOverManGameOver", [] {
+        s_fnInGameBegin = FindObjectByPath("Function", "RGameState.InGame.BeginState");
+        s_fnGameOver = FindObjectByPath("Function", "RGameReplicationInfo.GameOverManGameOver");
+    });
+    Log("waves: watching RGameState.PreMatch.BeginState (%p); breakables snapshot at InGame.BeginState (%p) and GameOverManGameOver (%p)",
+        s_fnPreMatchBegin, s_fnInGameBegin, s_fnGameOver);
 }
 
-bool WavesWatches(void* fn) { return fn && fn == s_fnPreMatchBegin; }
+bool WavesWatches(void* fn) { return fn && (fn == s_fnPreMatchBegin || fn == s_fnInGameBegin || fn == s_fnGameOver); }
 
 void WavesOnScriptCall(void* obj, void* fn)
 {
-    if (fn != s_fnPreMatchBegin) return;
-    Stage st("waves: PreMatch check");
-    Guard("waves: PreMatch check", [&] { OnPreMatchDone(obj); });
+    if (fn == s_fnPreMatchBegin)
+    {
+        Stage st("waves: PreMatch check");
+        Guard("waves: PreMatch check", [&] { OnPreMatchDone(obj); });
+    }
+    else if (fn == s_fnInGameBegin || fn == s_fnGameOver)
+    {
+        Stage st("breakables: snapshot");
+        Guard("breakables: snapshot", [&] { BreakablesSnapshot(fn == s_fnInGameBegin ? "match start" : "game over"); });
+    }
 }

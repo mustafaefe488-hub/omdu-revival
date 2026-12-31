@@ -78,6 +78,13 @@ for nm, sg, cmp in [('SetGameEndingWave', '40 57 48 83 EC 20 48 8B 81 40 01 00 0
         res['URGameReplicationInfo::' + nm] = a
         ok = d32(a + cmp + 2) == res.get('NetModeOffset') and b'\xff\x93\xa0\x02\x00\x00' in img[a + cmp + 9:a + cmp + 9 + img[a + cmp + 8]]
         print(f"  {nm}: NetMode offset {d32(a + cmp + 2):#x}, RunReplicatedEvent in skipped block: {ok}")
+# waves.cpp: URGameReplicationInfo::GiveSurvivalWaveNotification (detoured on the listen host; GRI vtable +0xA48)
+a = one('GiveSurvivalWaveNotification', '48 83 EC 28 F7 81 20 07 00 00 00 40 00 00 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 89 6C 24 38 48 89 7C 24 48 33 ED 4C 89 64 24 20 4C 63 A0 F0 06 00 00')
+if a:
+    res['URGameReplicationInfo::GiveSurvivalWaveNotification'] = a
+    vslot = [hex(r - 0xA48) for r in range(R.VirtualAddress, R.VirtualAddress + R.Misc_VirtualSize - 8, 8)
+             if struct.unpack_from('<Q', img, r)[0] == IB + a]
+    print(f"  GiveSurvivalWaveNotification: vtable refs (vtable base if slot 0xa48) {vslot[:4]}")
 def fstart(rva):
     pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_EXCEPTION']])
     for e in pe.DIRECTORY_ENTRY_EXCEPTION:
